@@ -1,7 +1,7 @@
 // Unit 18 pure helpers: reading time, unsafe-link detection, unreferenced-image detection,
 // Markdown toolbar edits and post image paths.
 import { describe, expect, it } from "vitest";
-import { markdownImageSrc } from "@/lib/blog";
+import { markdownImageSrc, markdownVideoSrc } from "@/lib/blog";
 import { applyMarkdown, insertBlock } from "@/lib/markdown-format";
 import {
   looksLikePlainText,
@@ -14,9 +14,12 @@ import {
 import {
   isPostImagePathname,
   isPostImageUrl,
+  isPostVideoPathname,
   postFolder,
   postIdFromPathname,
   postImagePathname,
+  postVideoIdFromPathname,
+  postVideoPathname,
 } from "@/lib/post-images";
 
 const words = (n: number) => Array.from({ length: n }, (_, i) => `word${i}`).join(" ");
@@ -190,10 +193,37 @@ describe("post image paths", () => {
     expect(isPostImageUrl("", "other1234567", ok)).toBe(false);
     expect(isPostImageUrl("", ID, ok.replace("https:", "http:"))).toBe(false);
     expect(isPostImageUrl("", ID, `https://evil.example/posts/${ID}/c.webp`)).toBe(false);
+    // Videos can never be used as post cover images.
+    expect(
+      isPostImageUrl(
+        "",
+        ID,
+        `https://abc.public.blob.vercel-storage.com/posts/${ID}/inline/tour-Ab12.mp4`,
+      ),
+    ).toBe(false);
+  });
+
+  it("post videos go only into posts/<id>/inline/ as mp4 or webm", () => {
+    expect(postVideoPathname("", ID, "Site Tour (1).MP4", "video/mp4")).toBe(
+      `posts/${ID}/inline/site-tour-1.mp4`,
+    );
+    expect(postVideoPathname("e2e/", ID, "clip.webm", "video/webm")).toBe(
+      `e2e/posts/${ID}/inline/clip.webm`,
+    );
+    expect(isPostVideoPathname("", ID, `posts/${ID}/inline/tour-AbC12.mp4`)).toBe(true);
+    expect(isPostVideoPathname("", ID, `posts/${ID}/inline/tour-AbC12.webm`)).toBe(true);
+    expect(isPostVideoPathname("", ID, `posts/${ID}/tour-AbC12.mp4`)).toBe(false);
+    expect(isPostVideoPathname("", ID, `posts/${ID}/inline/deeper/tour.mp4`)).toBe(false);
+    expect(isPostVideoPathname("", ID, `posts/${ID}/inline/tour.mov`)).toBe(false);
+    expect(isPostVideoPathname("", ID, `posts/${ID}/inline/tour.webp`)).toBe(false);
+    expect(isPostImagePathname("", ID, `posts/${ID}/inline/tour.mp4`)).toBe(false);
+    expect(postVideoIdFromPathname("e2e/", `e2e/posts/${ID}/inline/tour.webm`)).toBe(ID);
+    expect(postVideoIdFromPathname("", `e2e/posts/${ID}/inline/tour.webm`)).toBeNull();
+    expect(postVideoIdFromPathname("", `posts/${ID}/tour.mp4`)).toBeNull();
   });
 });
 
-describe("Blob images in Markdown (Q23)", () => {
+describe("Blob images and videos in Markdown (Q23)", () => {
   it("renders images from the public Blob host, like next.config remotePatterns", () => {
     const src = "https://abc123.public.blob.vercel-storage.com/posts/x/inline/a.webp";
     expect(markdownImageSrc(src)).toBe(src);
@@ -204,6 +234,21 @@ describe("Blob images in Markdown (Q23)", () => {
     expect(
       markdownImageSrc("https://abc.public.blob.vercel-storage.com.evil.com/x.webp"),
     ).toBeNull();
+  });
+
+  it("renders inline MP4/WebM videos only from the public Blob host or /samples/", () => {
+    const mp4 = "https://abc123.public.blob.vercel-storage.com/posts/x/inline/tour.mp4";
+    const webm = "https://abc123.public.blob.vercel-storage.com/posts/x/inline/tour.webm?v=1";
+    expect(markdownVideoSrc(mp4)).toBe(mp4);
+    expect(markdownVideoSrc(webm)).toBe(webm);
+    expect(markdownVideoSrc("/samples/tour.mp4")).toBe("/samples/tour.mp4");
+    expect(markdownVideoSrc("/samples/dusk.jpg")).toBeNull();
+    expect(markdownVideoSrc(mp4.replace("https:", "http:"))).toBeNull();
+    expect(markdownVideoSrc("https://abc123.public.blob.vercel-storage.com/a.webp")).toBeNull();
+    expect(markdownVideoSrc("https://evil.example/posts/x/inline/tour.mp4")).toBeNull();
+    expect(markdownVideoSrc("https://abc.public.blob.vercel-storage.com.evil.com/t.mp4")).toBeNull();
+    expect(markdownVideoSrc("javascript:alert(1)")).toBeNull();
+    expect(markdownVideoSrc("")).toBeNull();
   });
 });
 

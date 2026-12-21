@@ -430,6 +430,14 @@ body {
     border-radius: 18px;
     margin: 12px 0 28px;
   }
+  .prose .prose-video {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 18px;
+    margin: 12px 0 28px;
+    background: #000;
+  }
   .prose hr {
     border: 0;
     border-top: 1px solid var(--border-default);

@@ -6,7 +6,13 @@ import "server-only";
 import { del, list } from "@vercel/blob";
 import { type HandleUploadBody, handleUpload } from "@vercel/blob/client";
 import { blobEnv } from "@/lib/env";
-import { postIdFromPathname } from "@/lib/post-images";
+import {
+  MAX_POST_VIDEO_BYTES,
+  VIDEO_CONTENT_TYPES,
+  isPostVideoPathname,
+  postIdFromPathname,
+  postVideoIdFromPathname,
+} from "@/lib/post-images";
 import { trustTargetFromPathname } from "@/lib/trust-images";
 import {
   MAX_PHOTO_BYTES,
@@ -82,6 +88,8 @@ export function uploadTargetFromPathname(prefix: string, pathname: string): Uplo
   if (propertyId) return { kind: "property", id: propertyId };
   const postId = postIdFromPathname(prefix, pathname);
   if (postId) return { kind: "post", id: postId };
+  const videoPostId = postVideoIdFromPathname(prefix, pathname);
+  if (videoPostId) return { kind: "post", id: videoPostId };
   const trust = trustTargetFromPathname(prefix, pathname);
   if (trust)
     return { kind: trust.kind === "testimonials" ? "testimonial" : "partner", id: trust.id };
@@ -94,7 +102,8 @@ export type UploadGate = (target: UploadTarget) => Promise<void>;
  * Client-upload token endpoint (app/api/blob/upload/route.ts). `authorize` runs inside
  * onBeforeGenerateToken (requireAdmin + the property/post exists + limits) and throws to refuse.
  * Uploads: JPEG/PNG/WebP, ≤ 10 MB, random suffix, only into `<prefix>properties/<id>/` or
- * `<prefix>posts/<id>/[inline/]`.
+ * `<prefix>posts/<id>/[inline/]`; inline post videos (MP4/WebM, ≤ 25 MB) are only allowed into
+ * `<prefix>posts/<id>/inline/`.
  * No onUploadCompleted: the browser saves the result itself through a server action or the
  * editor's save, because Blob's completion webhook can't reach localhost.
  */
@@ -111,8 +120,16 @@ export async function handleImageUpload(
     body,
     onBeforeGenerateToken: async (pathname) => {
       const target = uploadTargetFromPathname(prefix, pathname);
-      if (!target) throw new UploadRefused("Images must go into their record's folder.");
+      if (!target) throw new UploadRefused("Files must go into their record's folder.");
       await authorize(target);
+      const isPostVideo = target.kind === "post" && isPostVideoPathname(prefix, target.id, pathname);
+      if (isPostVideo) {
+        return {
+          allowedContentTypes: [...VIDEO_CONTENT_TYPES],
+          maximumSizeInBytes: MAX_POST_VIDEO_BYTES,
+          addRandomSuffix: true,
+        };
+      }
       return {
         allowedContentTypes: [...PHOTO_CONTENT_TYPES],
         maximumSizeInBytes: MAX_PHOTO_BYTES,

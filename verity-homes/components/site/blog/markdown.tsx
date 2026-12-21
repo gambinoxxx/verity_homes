@@ -1,13 +1,14 @@
 // Post body renderer: Markdown (GFM) → React elements, styled by the global `.prose`.
 // Safety: raw HTML in the source is dropped (skipHtml) — never rendered, never parsed into
 // elements; react-markdown's default urlTransform strips javascript:/data: URLs; external links
-// open in a new tab with rel="noopener noreferrer"; images render through next/image only from
-// known hosts (lib/blog.ts) and are skipped otherwise.
+// open in a new tab with rel="noopener noreferrer"; images render through next/image and inline
+// MP4/WebM videos through <video controls preload="metadata"> only from known hosts (lib/blog.ts),
+// and are skipped otherwise.
 import Image from "next/image";
 import Link from "next/link";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { markdownImageSrc, markdownLinkKind } from "@/lib/blog";
+import { markdownImageSrc, markdownLinkKind, markdownVideoSrc } from "@/lib/blog";
 
 function components(siteUrl: string): Components {
   return {
@@ -26,7 +27,31 @@ function components(siteUrl: string): Components {
       return <a href={href}>{children}</a>;
     },
     img: ({ src, alt }) => {
-      const safe = markdownImageSrc(typeof src === "string" ? src : null);
+      const rawSrc = typeof src === "string" ? src : null;
+      const videoSrc = markdownVideoSrc(rawSrc);
+      if (videoSrc) {
+        const caption = alt?.trim() ?? "";
+        const video = (
+          <video
+            src={videoSrc}
+            controls
+            preload="metadata"
+            playsInline
+            className="prose-video"
+            aria-label={caption || undefined}
+          />
+        );
+        if (!caption) return video;
+        return (
+          <span className="prose-figure">
+            {video}
+            <span className="prose-caption" aria-hidden="true">
+              {alt}
+            </span>
+          </span>
+        );
+      }
+      const safe = markdownImageSrc(rawSrc);
       if (!safe) return null;
       const img = (
         <Image

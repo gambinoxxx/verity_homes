@@ -51,6 +51,7 @@ describe("admin paths", () => {
   });
 });
 
+
 describe("admin sidebar", () => {
   it("lists the design's sections in order", () => {
     expect(ADMIN_NAV.flatMap((g) => g.items.map((i) => i.label))).toEqual([

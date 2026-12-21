@@ -7,7 +7,13 @@
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { resizeForUpload } from "@/lib/image-resize";
-import { postImagePathname } from "@/lib/post-images";
+import {
+  MAX_POST_VIDEO_BYTES,
+  RECOMMENDED_POST_VIDEO_MB,
+  VIDEO_CONTENT_TYPES,
+  postImagePathname,
+  postVideoPathname,
+} from "@/lib/post-images";
 import { MAX_PHOTO_BYTES } from "@/lib/property-photos";
 import { uploadPhotoFile } from "@/lib/storage/client";
 import { UploadMessage, uploadErrorMessage } from "@/lib/upload-errors";
@@ -42,6 +48,32 @@ export async function uploadPostImage(
   );
   return uploadPhotoFile(pathname, resized.blob, {
     contentType: resized.contentType,
+    onProgress: opts.onProgress,
+  });
+}
+
+/** Upload one inline MP4/WebM video into the post's inline/ folder without resizing. */
+export async function uploadPostVideo(
+  file: File,
+  opts: {
+    postId: string;
+    prefix: string;
+    onProgress?: (percent: number) => void;
+  },
+): Promise<UploadedImage> {
+  if (!(VIDEO_CONTENT_TYPES as readonly string[]).includes(file.type)) {
+    throw new UploadMessage("Choose an MP4 or WebM video file.");
+  }
+  if (file.size > MAX_POST_VIDEO_BYTES) {
+    const maxMb = Math.round(MAX_POST_VIDEO_BYTES / (1024 * 1024));
+    throw new UploadMessage(
+      `This video is over ${maxMb} MB. Compress it (720p MP4 under ${RECOMMENDED_POST_VIDEO_MB} MB is best) and try again.`,
+    );
+  }
+  const pathname = postVideoPathname(opts.prefix, opts.postId, file.name, file.type);
+  return uploadPhotoFile(pathname, file, {
+    contentType: file.type,
+    multipart: file.size > 5 * 1024 * 1024,
     onProgress: opts.onProgress,
   });
 }

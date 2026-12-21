@@ -69,6 +69,38 @@ describe("Markdown renderer — safety", () => {
     expect(html).toContain('alt="A family home at dusk"');
     expect(html).toContain("dusk.jpg");
   });
+
+  it("renders inline MP4/WebM videos from Vercel Blob with metadata preload and caption", () => {
+    const url = "https://abc123.public.blob.vercel-storage.com/posts/post12345678/inline/tour.mp4";
+    const html = render(`![Quick walkthrough](${url})`);
+    expect(html).toContain("<video");
+    expect(html).toContain(`src="${url}"`);
+    expect(html).toContain('preload="metadata"');
+    expect(html).toContain('controls=""');
+    expect(html).toContain('playsInline=""');
+    expect(html).toContain('class="prose-video"');
+    expect(html).toContain('aria-label="Quick walkthrough"');
+    expect(html).toContain('<span class="prose-caption" aria-hidden="true">Quick walkthrough</span>');
+    expect(html).not.toContain("<img");
+  });
+
+  it("renders inline video without figure wrapper when caption is empty", () => {
+    const url = "https://abc123.public.blob.vercel-storage.com/posts/post12345678/inline/clip.webm";
+    const html = render(`![](${url})`);
+    expect(html).toContain("<video");
+    expect(html).toContain(`src="${url}"`);
+    expect(html).not.toContain("prose-figure");
+    expect(html).not.toContain("prose-caption");
+  });
+
+  it("skips videos from unknown hosts or http URLs", () => {
+    const html = render(
+      "![bad1](https://evil.example/tour.mp4) ![bad2](http://abc123.public.blob.vercel-storage.com/tour.mp4)",
+    );
+    expect(html).not.toContain("<video");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("evil.example");
+  });
 });
 
 describe("Markdown renderer — formatting", () => {

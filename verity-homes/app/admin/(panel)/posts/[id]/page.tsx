@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { AdminContent, AdminTopbar } from "@/components/admin/admin-shell";
+import shellStyles from "@/components/admin/admin-shell.module.css";
 import { PostEditor } from "@/components/admin/posts/post-editor";
 import { siteHost } from "@/components/admin/properties/site-host";
 import ui from "@/components/admin/ui.module.css";
@@ -11,8 +13,20 @@ import { blobPathPrefix } from "@/lib/storage";
 
 export const metadata: Metadata = { title: "Edit post" };
 
-/** /admin/posts/[id]: the editor for one post (drafts included, read live via requireAdmin()). */
-export default async function EditPostPage({ params }: { params: Promise<{ id: string }> }) {
+/**
+ * /admin/posts/[id]: the editor for one post (drafts included, read live via requireAdmin()).
+ * Wrapped in its own <Suspense> so Next 16 Cache Components / instant navigation has a boundary
+ * inside this route segment.
+ */
+export default function EditPostPage({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense fallback={<div className={shellStyles.loading}>Loading post…</div>}>
+      <EditPostContent params={params} />
+    </Suspense>
+  );
+}
+
+async function EditPostContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [post, categories] = await Promise.all([getAdminPost(id), listAdminCategories()]);
   if (!post) notFound();

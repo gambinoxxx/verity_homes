@@ -1,11 +1,13 @@
 "use client";
 
 // Article body (Unit 18): a plain Markdown textarea with Write / Preview tabs and a small
-// toolbar (heading, bold, italic, link, bullet list, quote, Insert image). Preview uses the
-// public post page's renderer (components/site/blog/markdown.tsx), so it follows the same safety
-// rules: no raw HTML, no javascript: links, images only from known hosts.
+// toolbar (heading, bold, italic, link, bullet list, quote, Insert image, Insert video). Preview
+// uses the public post page's renderer (components/site/blog/markdown.tsx), so it follows the
+// same safety rules: no raw HTML, no javascript: links, media only from known hosts.
 // Insert image: resize + upload to Blob (posts/<id>/inline/…), ask for alt text, then insert
-// ![alt](url) where the cursor was. Reading time updates as she types (200 wpm, minimum 1).
+// ![alt](url) where the cursor was. Insert video: upload MP4/WebM directly (no resize, ≤ 25 MB;
+// under 10 MB recommended), ask for a caption, and insert ![caption](url). Reading time updates
+// as she types (200 wpm, minimum 1).
 import { useEffect, useRef, useState } from "react";
 import type { UseFormRegisterReturn } from "react-hook-form";
 import { Markdown } from "@/components/site/blog/markdown";
@@ -15,8 +17,9 @@ import { POST_LIMITS } from "@/lib/validation/post";
 import { AdminIcon } from "../icons";
 import editor from "../properties/editor.module.css";
 import ui from "../ui.module.css";
+import { MAX_POST_VIDEO_BYTES, RECOMMENDED_POST_VIDEO_MB } from "@/lib/post-images";
 import { uploadErrorMessage } from "@/lib/upload-errors";
-import { type UploadedImage, uploadPostImage } from "./cover-field";
+import { type UploadedImage, uploadPostImage, uploadPostVideo } from "./cover-field";
 import styles from "./posts.module.css";
 
 export type BodyTab = "write" | "preview";
@@ -60,13 +63,18 @@ export function BodyField({
 }: Props) {
   const ta = useRef<HTMLTextAreaElement | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  const videoFile = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const altInput = useRef<HTMLInputElement>(null);
   const saved = useRef<Edit | null>(null);
   const [upload, setUpload] = useState<{ busy: boolean; text: string; error?: boolean } | null>(
     null,
   );
-  const [pending, setPending] = useState<UploadedImage | null>(null);
+  const [pending, setPending] = useState<{
+    kind: "image" | "video";
+    media: UploadedImage;
+    sizeBytes?: number;
+  } | null>(null);
   const [alt, setAlt] = useState("");
   const [altError, setAltError] = useState<string | null>(null);
   const { ref, ...reg } = register;
@@ -115,7 +123,27 @@ export function BodyField({
       setUpload(null);
       setAlt("");
       setAltError(null);
-      setPending(img);
+      setPending({ kind: "image", media: img });
+    } catch (e) {
+      setUpload({ busy: false, text: uploadErrorMessage(e), error: true });
+    }
+  }
+
+  async function chooseVideo(files: FileList | null) {
+    const f = files?.[0];
+    if (!f || !postId) return;
+    setUpload({ busy: true, text: "Uploading video… 0%" });
+    try {
+      const vid = await uploadPostVideo(f, {
+        postId,
+        prefix: uploadPrefix,
+        onProgress: (p) =>
+          setUpload({ busy: true, text: `Uploading video… ${Math.min(99, Math.round(p))}%` }),
+      });
+      setUpload(null);
+      setAlt("");
+      setAltError(null);
+      setPending({ kind: "video", media: vid, sizeBytes: f.size });
     } catch (e) {
       setUpload({ busy: false, text: uploadErrorMessage(e), error: true });
     }
@@ -124,11 +152,17 @@ export function BodyField({
   const insert = () => {
     const text = alt.replace(/\s+/g, " ").trim();
     if (!text) {
-      setAltError("Describe the image — it's read out to people who can't see it.");
+      setAltError(
+        pending?.kind === "video"
+          ? "Add a short caption describing the video for accessibility."
+          : "Describe the image — it's read out to people who can't see it.",
+      );
       altInput.current?.focus();
       return;
     }
     if (!pending) return;
+    const isVideo = pending.kind === "video";
+    const sizeMb = pending.sizeBytes ? pending.sizeBytes / (1024 * 1024) : 0;
     const at = saved.current ?? { value, start: value.length, end: value.length };
     // The body may have changed since the cursor was saved (only via this field): use its
     // current value with the saved position, clamped.
@@ -137,16 +171,24 @@ export function BodyField({
     const end = Math.min(Math.max(at.end, start), current.length);
     dialog.current?.close();
     setPending(null);
-    commit(insertBlock({ value: current, start, end }, markdownImage(text, pending.url)));
-    setUpload({ busy: false, text: "Image inserted." });
+    commit(insertBlock({ value: current, start, end }, markdownImage(text, pending.media.url)));
+    if (isVideo && sizeMb > RECOMMENDED_POST_VIDEO_MB) {
+      setUpload({
+        busy: false,
+        text: `Video inserted (${sizeMb.toFixed(1)} MB). Tip: under ${RECOMMENDED_POST_VIDEO_MB} MB loads faster on mobile.`,
+      });
+    } else {
+      setUpload({ busy: false, text: isVideo ? "Video inserted." : "Image inserted." });
+    }
   };
 
   const cancel = () => {
+    const isVideo = pending?.kind === "video";
     dialog.current?.close();
     setPending(null);
     setUpload({
       busy: false,
-      text: "Image not inserted. The uploaded file is removed when you save.",
+      text: `${isVideo ? "Video" : "Image"} not inserted. The uploaded file is removed when you save.`,
     });
   };
 
@@ -218,6 +260,35 @@ export function BodyField({
             data-testid="inline-file-input"
             onChange={(e) => {
               void chooseImage(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          <button
+            type="button"
+            className={styles.tool}
+            disabled={!postId || upload?.busy}
+            title={
+              postId
+                ? `Insert MP4 or WebM video (up to ${Math.round(MAX_POST_VIDEO_BYTES / (1024 * 1024))} MB; under ${RECOMMENDED_POST_VIDEO_MB} MB recommended)`
+                : "Save the draft first to add videos"
+            }
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              saved.current = selection();
+              videoFile.current?.click();
+            }}
+          >
+            <AdminIcon name="plus" />
+            Insert video
+          </button>
+          <input
+            ref={videoFile}
+            type="file"
+            accept="video/mp4,video/webm"
+            hidden
+            data-testid="inline-video-input"
+            onChange={(e) => {
+              void chooseVideo(e.target.files);
               e.target.value = "";
             }}
           />
@@ -307,11 +378,19 @@ export function BodyField({
           cancel();
         }}
       >
-        <h2 id={`${id}-alt-h`}>Describe this image</h2>
+        <h2 id={`${id}-alt-h`}>
+          {pending?.kind === "video" ? "Describe this video" : "Describe this image"}
+        </h2>
         <div className={ui.dialogBody}>
-          <p>Alt text is read out by screen readers and shown if the image can&apos;t load.</p>
+          <p>
+            {pending?.kind === "video"
+              ? "Add a short caption shown under the video and read out by screen readers."
+              : "Alt text is read out by screen readers and shown if the image can't load."}
+          </p>
           <div className={editor.f}>
-            <label htmlFor={`${id}-alt`}>Alt text</label>
+            <label htmlFor={`${id}-alt`}>
+              {pending?.kind === "video" ? "Caption" : "Alt text"}
+            </label>
             <input
               ref={altInput}
               id={`${id}-alt`}
@@ -343,7 +422,7 @@ export function BodyField({
             Don&apos;t insert
           </button>
           <button type="button" className={`${ui.btn} ${ui.navy}`} onClick={insert}>
-            Insert image
+            {pending?.kind === "video" ? "Insert video" : "Insert image"}
           </button>
         </div>
       </dialog>

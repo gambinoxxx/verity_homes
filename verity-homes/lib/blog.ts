@@ -88,6 +88,25 @@ export function markdownImageSrc(
   }
 }
 
+const VIDEO_EXT_RE = /\.(mp4|webm)$/i;
+
+/** The src to render for a Markdown inline video (MP4/WebM), or null to skip it. */
+export function markdownVideoSrc(
+  src: string | undefined | null,
+  hosts: readonly string[] = MARKDOWN_IMAGE_HOSTS,
+): string | null {
+  if (!src) return null;
+  if (src.startsWith("/samples/") && VIDEO_EXT_RE.test(src.split(/[?#]/, 1)[0] ?? "")) return src;
+  try {
+    const u = new URL(src);
+    return u.protocol === "https:" && hostAllowed(u.hostname, hosts) && VIDEO_EXT_RE.test(u.pathname)
+      ? src
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export type MarkdownLinkKind = "internal" | "external" | "plain";
 
 /**

@@ -9,12 +9,18 @@ export type UploadedFile = { url: string; pathname: string };
 export async function uploadPhotoFile(
   pathname: string,
   file: Blob,
-  opts: { contentType: string; onProgress?: (percent: number) => void; signal?: AbortSignal },
+  opts: {
+    contentType: string;
+    multipart?: boolean;
+    onProgress?: (percent: number) => void;
+    signal?: AbortSignal;
+  },
 ): Promise<UploadedFile> {
   const res = await upload(pathname, file, {
     access: "public",
     handleUploadUrl: UPLOAD_ROUTE,
     contentType: opts.contentType,
+    multipart: opts.multipart,
     abortSignal: opts.signal,
     onUploadProgress: ({ percentage }) => opts.onProgress?.(percentage),
   });
