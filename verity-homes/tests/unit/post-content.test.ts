@@ -203,7 +203,7 @@ describe("post image paths", () => {
     ).toBe(false);
   });
 
-  it("post videos go only into posts/<id>/inline/ as mp4 or webm", () => {
+  it("post videos go only into posts/<id>/inline/ as mp4, mov (iPhone) or webm", () => {
     expect(postVideoPathname("", ID, "Site Tour (1).MP4", "video/mp4")).toBe(
       `posts/${ID}/inline/site-tour-1.mp4`,
     );
@@ -214,7 +214,12 @@ describe("post image paths", () => {
     expect(isPostVideoPathname("", ID, `posts/${ID}/inline/tour-AbC12.webm`)).toBe(true);
     expect(isPostVideoPathname("", ID, `posts/${ID}/tour-AbC12.mp4`)).toBe(false);
     expect(isPostVideoPathname("", ID, `posts/${ID}/inline/deeper/tour.mp4`)).toBe(false);
-    expect(isPostVideoPathname("", ID, `posts/${ID}/inline/tour.mov`)).toBe(false);
+    // 2026-12: iPhone .mov is allowed (it was refused before — the reported bug); .avi isn't.
+    expect(isPostVideoPathname("", ID, `posts/${ID}/inline/tour-AbC12.mov`)).toBe(true);
+    expect(postVideoPathname("", ID, "IMG_0412.MOV", "video/quicktime")).toBe(
+      `posts/${ID}/inline/img-0412.mov`,
+    );
+    expect(isPostVideoPathname("", ID, `posts/${ID}/inline/tour.avi`)).toBe(false);
     expect(isPostVideoPathname("", ID, `posts/${ID}/inline/tour.webp`)).toBe(false);
     expect(isPostImagePathname("", ID, `posts/${ID}/inline/tour.mp4`)).toBe(false);
     expect(postVideoIdFromPathname("e2e/", `e2e/posts/${ID}/inline/tour.webm`)).toBe(ID);

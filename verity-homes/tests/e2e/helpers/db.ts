@@ -237,6 +237,25 @@ export async function propertyPhotos(
   }[];
 }
 
+/** 2026-12: a property's video rows, in order. */
+export async function propertyVideos(propertyId: string): Promise<
+  {
+    id: string;
+    kind: string;
+    url: string;
+    title: string;
+    posterUrl: string | null;
+    contentType: string | null;
+    sizeBytes: number | null;
+    width: number | null;
+    height: number | null;
+  }[]
+> {
+  return (await sql()`
+    SELECT id, kind::text AS kind, url, title, "posterUrl", "contentType", "sizeBytes", width, height
+    FROM "PropertyVideo" WHERE "propertyId" = ${propertyId} ORDER BY "sortOrder"`) as never;
+}
+
 export async function propertyLocation(
   propertyId: string,
 ): Promise<{ latitude: string | null; longitude: string | null; showExactLocation: boolean }> {

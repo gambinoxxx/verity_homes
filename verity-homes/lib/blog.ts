@@ -88,9 +88,9 @@ export function markdownImageSrc(
   }
 }
 
-const VIDEO_EXT_RE = /\.(mp4|webm)$/i;
+const VIDEO_EXT_RE = /\.(mp4|mov|webm)$/i;
 
-/** The src to render for a Markdown inline video (MP4/WebM), or null to skip it. */
+/** The src to render for a Markdown inline video (MP4/MOV/WebM), or null to skip it. */
 export function markdownVideoSrc(
   src: string | undefined | null,
   hosts: readonly string[] = MARKDOWN_IMAGE_HOSTS,

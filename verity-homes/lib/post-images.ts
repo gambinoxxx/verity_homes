@@ -1,19 +1,19 @@
 // Blog post media in Vercel Blob (Unit 18): pure path helpers shared by the editor, the upload
 // route and the actions. Covers go in `<prefix>posts/<postId>/`, body images and short videos
-// (MP4/WebM) in `<prefix>posts/<postId>/inline/`. `prefix` is "" in production and "e2e/" in
+// (MP4/MOV/WebM) in `<prefix>posts/<postId>/inline/`. `prefix` is "" in production and "e2e/" in
 // Playwright runs.
 import { photoBaseName, photoExt } from "@/lib/property-photos";
 
 export type PostImageKind = "cover" | "inline";
 
-export const VIDEO_CONTENT_TYPES = ["video/mp4", "video/webm"] as const;
+export const VIDEO_CONTENT_TYPES = ["video/mp4", "video/quicktime", "video/webm"] as const;
 /** Hard upload cap for inline post videos (25 MB); recommend keeping clips under 10 MB. */
 export const MAX_POST_VIDEO_BYTES = 25 * 1024 * 1024;
 export const RECOMMENDED_POST_VIDEO_MB = 10;
 
 const ID_RE = /^[a-z0-9]{8,40}$/;
 const FILE_RE = /^[A-Za-z0-9_-]+\.(jpg|webp|png)$/;
-const VIDEO_FILE_RE = /^[A-Za-z0-9_-]+\.(mp4|webm)$/;
+const VIDEO_FILE_RE = /^[A-Za-z0-9_-]+\.(mp4|mov|webm)$/;
 
 /** Everything a post has uploaded lives under this folder (null for a malformed id). */
 export function postFolder(prefix: string, postId: string): string | null {
@@ -33,8 +33,9 @@ export function postImagePathname(
 }
 
 /** File extension for an uploaded inline post video's content type (mp4 by default). */
-export function videoExt(contentType: string): "mp4" | "webm" {
-  return contentType === "video/webm" ? "webm" : "mp4";
+export function videoExt(contentType: string): "mp4" | "mov" | "webm" {
+  if (contentType === "video/webm") return "webm";
+  return contentType === "video/quicktime" ? "mov" : "mp4";
 }
 
 /** Upload pathname for an inline body video (MP4/WebM). Never placed at the cover root. */
@@ -55,7 +56,7 @@ export function isPostImagePathname(prefix: string, postId: string, pathname: st
   return FILE_RE.test(rest.startsWith("inline/") ? rest.slice("inline/".length) : rest);
 }
 
-/** True if `pathname` is an MP4/WebM video directly inside the post's inline/ folder. */
+/** True if `pathname` is an MP4/MOV/WebM video directly inside the post's inline/ folder. */
 export function isPostVideoPathname(prefix: string, postId: string, pathname: string): boolean {
   const folder = postFolder(prefix, postId);
   if (!folder) return false;
@@ -70,7 +71,7 @@ export function postIdFromPathname(prefix: string, pathname: string): string | n
   return isPostImagePathname(prefix, id, pathname) ? id : null;
 }
 
-/** The post id from `[e2e/]posts/<id>/inline/<file>.(mp4|webm)`, or null. */
+/** The post id from `[e2e/]posts/<id>/inline/<file>.(mp4|mov|webm)`, or null. */
 export function postVideoIdFromPathname(prefix: string, pathname: string): string | null {
   if (!pathname.startsWith(`${prefix}posts/`)) return null;
   const id = pathname.slice(`${prefix}posts/`.length).split("/")[0] ?? "";

@@ -31,7 +31,9 @@ import {
 import { geocodeArea } from "@/lib/actions/property-photos";
 import { LISTING_LABEL, PROJECT_STATUS_LABEL, TITLE_LABEL, formatDate } from "@/lib/format";
 import { metaDescription } from "@/lib/property-detail";
+import type { AdminVideoInfo } from "@/lib/db/queries/admin-properties";
 import { MAX_PHOTOS, roundCoord } from "@/lib/property-photos";
+import { MAX_VIDEOS } from "@/lib/property-videos";
 import { slugify } from "@/lib/slug";
 import {
   FIELD_LABEL,
@@ -63,6 +65,7 @@ import {
 } from "./editor-inputs";
 import styles from "./editor.module.css";
 import { type PhotoInfo, PhotosField } from "./photos-field";
+import { VideosField } from "./videos-field";
 
 /** Leaflet needs `window`: client-only, with a placeholder while it loads. */
 const MapPicker = dynamic(() => import("./map-picker"), {
@@ -163,6 +166,7 @@ export type PropertyEditorProps = {
     createdAt: string;
     updatedAt: string;
     images: { id: string; url: string; alt: string; width: number | null; height: number | null }[];
+    videos: AdminVideoInfo[];
   };
   initialValues: PropertyFormValues;
   /** Public site origin for the Google preview (NEXT_PUBLIC_SITE_URL host). */
@@ -217,10 +221,13 @@ export function PropertyEditor({
     getFieldState,
     formState: { errors, isDirty, submitCount },
   } = form;
-  const [initialPhotoInfo] = useState<Record<string, PhotoInfo>>(() =>
+  const [photoInfo, setPhotoInfo] = useState<Record<string, PhotoInfo>>(() =>
     Object.fromEntries(
       (property?.images ?? []).map((i) => [i.id, { url: i.url, width: i.width, height: i.height }]),
     ),
+  );
+  const [initialVideoInfo] = useState<Record<string, AdminVideoInfo>>(() =>
+    Object.fromEntries((property?.videos ?? []).map((x) => [x.id, x])),
   );
   const [geocoding, setGeocoding] = useState(false);
   const [mapMsg, setMapMsg] = useState<{ text: string; error?: boolean } | null>(null);
@@ -871,7 +878,34 @@ export function PropertyEditor({
             <PhotosField
               propertyId={property?.id ?? null}
               uploadPrefix={uploadPrefix}
-              initialInfo={initialPhotoInfo}
+              info={photoInfo}
+              setInfo={setPhotoInfo}
+              control={control}
+              register={register}
+              setValue={setValue}
+              getValues={getValues}
+              getFieldState={getFieldState}
+              resetField={resetField}
+              scope={scope}
+            />
+          </section>
+
+          {/* ---- Videos (2026-12) ---- */}
+          <section className={ui.panel} aria-labelledby={sid("sec-videos")}>
+            <h2 id={sid("sec-videos")}>
+              Videos
+              <span className={ui.panelNote}>
+                {(v.videos ?? []).length} of {MAX_VIDEOS} · upload or link
+              </span>
+            </h2>
+            <VideosField
+              propertyId={property?.id ?? null}
+              uploadPrefix={uploadPrefix}
+              initialInfo={initialVideoInfo}
+              photoOptions={(v.photos ?? []).flatMap((p, i) => {
+                const url = p?.id ? photoInfo[p.id]?.url : undefined;
+                return url ? [{ url, label: i === 0 ? "Photo 1 (cover)" : `Photo ${i + 1}` }] : [];
+              })}
               control={control}
               register={register}
               setValue={setValue}

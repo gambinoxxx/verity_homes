@@ -1,9 +1,10 @@
 // Vercel Blob access (server). The only importers of @vercel/blob are this folder's files
 // (eslint no-restricted-imports). Unit 14: remove(). Unit 15: client-upload token route.
 // Unit 18: the token route also takes blog post images (posts/<id>/…), and listFolder() finds a
-// post's files for the clean-up on save and delete.
+// post's files for the clean-up on save and delete. 2026-12: property videos
+// (properties/<id>/videos/) and blobInfo() for the size check after a multipart upload.
 import "server-only";
-import { del, list } from "@vercel/blob";
+import { del, head, list } from "@vercel/blob";
 import { type HandleUploadBody, handleUpload } from "@vercel/blob/client";
 import { blobEnv } from "@/lib/env";
 import {
@@ -19,6 +20,11 @@ import {
   PHOTO_CONTENT_TYPES,
   propertyIdFromPathname,
 } from "@/lib/property-photos";
+import {
+  MAX_VIDEO_BYTES,
+  VIDEO_CONTENT_TYPES as PROPERTY_VIDEO_TYPES,
+  propertyIdFromVideoPathname,
+} from "@/lib/property-videos";
 
 /** Seed images ship in public/samples/ and are never deleted. */
 export function isSampleImage(url: string): boolean {
@@ -79,11 +85,14 @@ export async function listFolder(folder: string): Promise<string[]> {
  */
 export type UploadTarget =
   | { kind: "property"; id: string }
+  | { kind: "property-video"; id: string }
   | { kind: "post"; id: string }
   | { kind: "testimonial"; id: string }
   | { kind: "partner"; id: string };
 
 export function uploadTargetFromPathname(prefix: string, pathname: string): UploadTarget | null {
+  const videoPropertyId = propertyIdFromVideoPathname(prefix, pathname);
+  if (videoPropertyId) return { kind: "property-video", id: videoPropertyId };
   const propertyId = propertyIdFromPathname(prefix, pathname);
   if (propertyId) return { kind: "property", id: propertyId };
   const postId = postIdFromPathname(prefix, pathname);
@@ -102,8 +111,9 @@ export type UploadGate = (target: UploadTarget) => Promise<void>;
  * Client-upload token endpoint (app/api/blob/upload/route.ts). `authorize` runs inside
  * onBeforeGenerateToken (requireAdmin + the property/post exists + limits) and throws to refuse.
  * Uploads: JPEG/PNG/WebP, ≤ 10 MB, random suffix, only into `<prefix>properties/<id>/` or
- * `<prefix>posts/<id>/[inline/]`; inline post videos (MP4/WebM, ≤ 25 MB) are only allowed into
- * `<prefix>posts/<id>/inline/`.
+ * `<prefix>posts/<id>/[inline/]`; inline post videos (MP4/MOV/WebM, ≤ 25 MB) are only allowed
+ * into `<prefix>posts/<id>/inline/`; property videos (MP4/MOV/WebM, ≤ 200 MB) only into
+ * `<prefix>properties/<id>/videos/`.
  * No onUploadCompleted: the browser saves the result itself through a server action or the
  * editor's save, because Blob's completion webhook can't reach localhost.
  */
@@ -122,6 +132,16 @@ export async function handleImageUpload(
       const target = uploadTargetFromPathname(prefix, pathname);
       if (!target) throw new UploadRefused("Files must go into their record's folder.");
       await authorize(target);
+      if (target.kind === "property-video") {
+        // Property videos (MP4/MOV/WebM, ≤ 200 MB) only into properties/<id>/videos/. Blob does
+        // not enforce maximumSizeInBytes on multipart uploads, so addPropertyVideo checks the
+        // stored size again (blobInfo) and deletes anything over the limit.
+        return {
+          allowedContentTypes: [...PROPERTY_VIDEO_TYPES],
+          maximumSizeInBytes: MAX_VIDEO_BYTES,
+          addRandomSuffix: true,
+        };
+      }
       const isPostVideo = target.kind === "post" && isPostVideoPathname(prefix, target.id, pathname);
       if (isPostVideo) {
         return {
@@ -137,6 +157,13 @@ export async function handleImageUpload(
       };
     },
   });
+}
+
+/** Size and content type of a stored Blob file, read from Blob itself (never from the browser). */
+export async function blobInfo(url: string): Promise<{ size: number; contentType: string }> {
+  const { BLOB_READ_WRITE_TOKEN } = blobEnv();
+  const meta = await head(url, { token: BLOB_READ_WRITE_TOKEN });
+  return { size: meta.size, contentType: meta.contentType };
 }
 
 /** Is the Blob token set? (The upload route answers 500 and logs it when not; never the value.) */

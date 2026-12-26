@@ -151,10 +151,12 @@ export async function updateProperty(
     }
     const row = await savePropertyEdits(current.id, d, slug, current);
     refreshPublicPages(current.slug, row.slug);
-    // Removed photos: rows are gone; now their Blob files (a failure only leaves orphans).
-    if (row.removedPhotoUrls.length) {
+    // Removed photos and uploaded videos: rows are gone; now their Blob files (a failure only
+    // leaves orphans).
+    const removedFiles = [...row.removedPhotoUrls, ...row.removedVideoUrls];
+    if (removedFiles.length) {
       try {
-        await remove(row.removedPhotoUrls);
+        await remove(removedFiles);
       } catch (e) {
         console.error("updateProperty: photo clean-up failed:", e instanceof Error ? e.message : e);
       }

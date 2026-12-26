@@ -60,6 +60,26 @@ bottom.
 
 ![The Photos box and the private address field](admin-guide/04-property-photos.png)
 
+**Videos**
+
+Below Photos there is a **Videos** panel (up to **5 videos** per property). Save the draft once
+first, as for photos.
+
+- **Upload a video**: choose an MP4, an iPhone video (MOV) or WebM, up to **200 MB** each. A bar
+  shows how much has uploaded. Keep the page open until it says **Uploaded**. Under 50 MB is
+  best for people on mobile data.
+- **Or add a link** to a YouTube video, Instagram post/reel or TikTok (copy the link from the
+  app's Share button). It costs no storage and plays in that site's own player.
+- Give each video an optional **caption**. For uploads you can pick one of the photos as the
+  **poster** (the picture shown before it plays).
+- Use the arrows to change the order and × to remove one. As with photos, changes are kept when
+  you press **Save**.
+- iPhone tip: if a video won't preview in the editor, set **Settings → Camera → Formats → Most
+  Compatible** on the phone before recording, or upload it to YouTube and add the link. Some
+  Android phones and Windows computers can't play iPhone "High Efficiency" videos.
+
+Videos show under the photos on the property page.
+
 **The map and the address**
 
 - The **address** is private: it is never shown on the website.

@@ -114,7 +114,20 @@ export type AdminPropertyEditor = {
   updatedAt: Date;
   publishedAt: Date | null;
   images: { id: string; url: string; alt: string; width: number | null; height: number | null }[];
+  /** 2026-12: display data for the Videos panel (order/caption/poster are in `values`). */
+  videos: AdminVideoInfo[];
   values: PropertyFormValues;
+};
+
+export type AdminVideoInfo = {
+  id: string;
+  kind: "UPLOAD" | "YOUTUBE" | "INSTAGRAM" | "TIKTOK";
+  url: string;
+  externalId: string | null;
+  contentType: string | null;
+  sizeBytes: number | null;
+  width: number | null;
+  height: number | null;
 };
 
 /** One property for the editor, including the private address. null → 404. */
@@ -129,6 +142,7 @@ export async function getAdminProperty(id: string): Promise<AdminPropertyEditor 
       },
       documents: { orderBy: { sortOrder: "asc" } },
       plots: { orderBy: { sortOrder: "asc" } },
+      videos: { orderBy: { sortOrder: "asc" } },
     },
   });
   if (!p) return null;
@@ -140,6 +154,16 @@ export async function getAdminProperty(id: string): Promise<AdminPropertyEditor 
     updatedAt: p.updatedAt,
     publishedAt: p.publishedAt,
     images: p.images,
+    videos: p.videos.map((x) => ({
+      id: x.id,
+      kind: x.kind,
+      url: x.url,
+      externalId: x.externalId,
+      contentType: x.contentType,
+      sizeBytes: x.sizeBytes,
+      width: x.width,
+      height: x.height,
+    })),
     values: {
       title: p.title,
       slug: p.slug,
@@ -187,8 +211,22 @@ export async function getAdminProperty(id: string): Promise<AdminPropertyEditor 
       termsNote: p.termsNote ?? "",
       photos: p.images.map((i) => ({ id: i.id, alt: i.alt })),
       removedPhotoIds: [],
+      videos: p.videos.map((x) => ({ id: x.id, title: x.title, posterUrl: x.posterUrl ?? "" })),
+      removedVideoIds: [],
     },
   };
+}
+
+/** For the upload route (2026-12): does the property exist, and how many videos does it have? */
+export async function getVideoUploadState(
+  id: string,
+): Promise<{ exists: boolean; videoCount: number }> {
+  await requireAdmin();
+  const row = await db.property.findUnique({
+    where: { id },
+    select: { _count: { select: { videos: true } } },
+  });
+  return { exists: row !== null, videoCount: row?._count.videos ?? 0 };
 }
 
 /** For the upload route: does the property exist, and how many photos does it have? */

@@ -13,6 +13,7 @@ import type {
 import { areaSlug, groupAreas, type AreaGroup } from "@/lib/areas";
 import { formatListingPrice } from "@/lib/format";
 import { depositLabel, plotSizeRange } from "@/lib/plots";
+import { embedUrl, isVertical } from "@/lib/property-videos";
 import {
   optionalDecimalToNumber,
   optionalKoboToNumber,
@@ -70,6 +71,21 @@ const detailSelect = {
     select: { id: true, url: true, alt: true, width: true, height: true },
   },
   documents: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true, verified: true } },
+  // 2026-12: videos under the gallery. No pathname / size: nothing private, nothing unused.
+  videos: {
+    orderBy: { sortOrder: "asc" },
+    select: {
+      id: true,
+      kind: true,
+      url: true,
+      externalId: true,
+      title: true,
+      posterUrl: true,
+      contentType: true,
+      width: true,
+      height: true,
+    },
+  },
   plots: {
     orderBy: { sortOrder: "asc" },
     select: {
@@ -154,6 +170,23 @@ export type PropertyDetail = Omit<PropertyCard, "cover"> & {
   updatedAt: Date;
   images: (PropertyImageView & { id: string })[];
   documents: { id: string; name: string; verified: boolean }[];
+  videos: PropertyVideoView[];
+};
+
+/** A video on the public property page: an uploaded file (src) or a site's player (embed). */
+export type PropertyVideoView = {
+  id: string;
+  kind: "UPLOAD" | "YOUTUBE" | "INSTAGRAM" | "TIKTOK";
+  title: string;
+  vertical: boolean;
+  /** UPLOAD: the Blob file. Links: the post on the site (for "Watch on …"). */
+  url: string;
+  contentType: string | null;
+  poster: string | null;
+  width: number | null;
+  height: number | null;
+  /** Links only: the player address (CSP frame-src lists the hosts). */
+  embed: string | null;
 };
 
 function toCard(row: CardRow): PropertyCard {
@@ -169,7 +202,7 @@ function toCard(row: CardRow): PropertyCard {
 }
 
 function toDetail(row: DetailRow): PropertyDetail {
-  const { images, priceKobo, latitude, longitude, nearby, plots, ...rest } = row;
+  const { images, priceKobo, latitude, longitude, nearby, plots, videos, ...rest } = row;
   return {
     ...rest,
     priceKobo: optionalKoboToNumber(priceKobo),
@@ -186,6 +219,23 @@ function toDetail(row: DetailRow): PropertyDetail {
     longitude: optionalDecimalToNumber(longitude),
     nearby: parseNearby(nearby),
     images,
+    videos: videos.flatMap((v): PropertyVideoView[] => {
+      const base = {
+        id: v.id,
+        kind: v.kind,
+        title: v.title,
+        vertical: isVertical(v),
+        url: v.url,
+        width: v.width,
+        height: v.height,
+      };
+      if (v.kind === "UPLOAD")
+        return [{ ...base, contentType: v.contentType, poster: v.posterUrl, embed: null }];
+      if (!v.externalId) return []; // a link without its id can't be embedded
+      return [
+        { ...base, contentType: null, poster: null, embed: embedUrl(v.kind, v.externalId) },
+      ];
+    }),
   };
 }
 

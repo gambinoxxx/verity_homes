@@ -1,5 +1,6 @@
 // Client-upload token route for images (@vercel/blob/client upload()): property photos (Unit 15)
-// blog post covers + body images (Unit 18), testimonial avatars and partner logos (Unit 19b).
+// blog post covers + body images/videos (Unit 18), testimonial avatars and partner logos
+// (Unit 19b), and property videos (2026-12: MP4/MOV/WebM ≤ 200 MB, at most 5 per property).
 // 401 signed out, 403 not an admin; then requireAdmin() again inside onBeforeGenerateToken with
 // the target checks (lib/storage handleImageUpload): the property exists and has room, or the
 // post exists. The browser saves the result itself afterwards (addPropertyPhoto, or the post
@@ -9,10 +10,11 @@
 // turns any non-2xx here into "Failed to retrieve the client token".
 import { NextResponse } from "next/server";
 import { ForbiddenError, adminAccess, requireAdmin } from "@/lib/auth";
-import { getPhotoUploadState } from "@/lib/db/queries/admin-properties";
+import { getPhotoUploadState, getVideoUploadState } from "@/lib/db/queries/admin-properties";
 import { postExists } from "@/lib/db/queries/admin-posts";
 import { partnerExists, testimonialExists } from "@/lib/db/queries/admin-trust";
 import { MAX_PHOTOS } from "@/lib/property-photos";
+import { MAX_VIDEOS } from "@/lib/property-videos";
 import { UploadRefused, blobConfigured, handleImageUpload } from "@/lib/storage";
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -41,6 +43,13 @@ export async function POST(request: Request): Promise<NextResponse> {
   try {
     const result = await handleImageUpload(request, body, async (target) => {
       await requireAdmin();
+      if (target.kind === "property-video") {
+        const state = await getVideoUploadState(target.id);
+        if (!state.exists) throw new UploadRefused("That property no longer exists.", 404);
+        if (state.videoCount >= MAX_VIDEOS)
+          throw new UploadRefused(`A property can have up to ${MAX_VIDEOS} videos.`, 409);
+        return;
+      }
       if (target.kind === "post") {
         if (!(await postExists(target.id)))
           throw new UploadRefused("That post no longer exists.", 404);

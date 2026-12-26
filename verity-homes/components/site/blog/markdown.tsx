@@ -9,6 +9,7 @@ import Link from "next/link";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { markdownImageSrc, markdownLinkKind, markdownVideoSrc } from "@/lib/blog";
+import { VideoSources } from "../video-sources";
 
 function components(siteUrl: string): Components {
   return {
@@ -33,13 +34,14 @@ function components(siteUrl: string): Components {
         const caption = alt?.trim() ?? "";
         const video = (
           <video
-            src={videoSrc}
             controls
             preload="metadata"
             playsInline
             className="prose-video"
             aria-label={caption || undefined}
-          />
+          >
+            <VideoSources src={videoSrc} />
+          </video>
         );
         if (!caption) return video;
         return (

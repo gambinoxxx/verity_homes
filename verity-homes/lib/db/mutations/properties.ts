@@ -99,9 +99,22 @@ export async function savePropertyEdits(
   d: PropertyData,
   slug: string,
   previous: { slug: string; status: "DRAFT" | "PUBLISHED" },
-): Promise<{ id: string; slug: string; status: string; removedPhotoUrls: string[] }> {
+): Promise<{
+  id: string;
+  slug: string;
+  status: string;
+  removedPhotoUrls: string[];
+  removedVideoUrls: string[];
+}> {
   return db.$transaction(async (tx) => {
     const removedPhotoUrls = d.photos ? await syncPhotos(tx, id, d.photos) : [];
+    // A removed photo can't stay a video's poster.
+    if (removedPhotoUrls.length)
+      await tx.propertyVideo.updateMany({
+        where: { propertyId: id, posterUrl: { in: removedPhotoUrls } },
+        data: { posterUrl: null },
+      });
+    const removedVideoUrls = d.videos ? await syncVideos(tx, id, d.videos) : [];
     await syncPlots(tx, id, d.plots);
     const updated = await tx.property.update({
       where: { id },
@@ -127,7 +140,7 @@ export async function savePropertyEdits(
         });
       }
     }
-    return { ...updated, removedPhotoUrls };
+    return { ...updated, removedPhotoUrls, removedVideoUrls };
   });
 }
 
@@ -200,6 +213,106 @@ async function syncPhotos(
   return removed.map((r) => r.url);
 }
 
+/**
+ * Videos as the editor left them (2026-12), like syncPhotos: `removedIds` are deleted (the Blob
+ * URLs of removed uploads are returned for clean-up after the commit; links have no file);
+ * `items` get their order, caption and poster. A poster must be one of the property's photos,
+ * otherwise it is dropped.
+ */
+async function syncVideos(
+  tx: Tx,
+  propertyId: string,
+  videos: NonNullable<PropertyData["videos"]>,
+): Promise<string[]> {
+  const existing = await tx.propertyVideo.findMany({
+    where: { propertyId },
+    select: { id: true, kind: true, url: true },
+    orderBy: { sortOrder: "asc" },
+  });
+  const removedIds = new Set(videos.removedIds);
+  const removed = existing.filter((e) => removedIds.has(e.id));
+  if (removed.length) {
+    await tx.propertyVideo.deleteMany({
+      where: { propertyId, id: { in: removed.map((r) => r.id) } },
+    });
+  }
+  const photoUrls = new Set(
+    (await tx.propertyImage.findMany({ where: { propertyId }, select: { url: true } })).map(
+      (i) => i.url,
+    ),
+  );
+  const listed = new Map(videos.items.map((v, i) => [v.id, { ...v, sortOrder: i }]));
+  let next = videos.items.length;
+  for (const e of existing) {
+    if (removedIds.has(e.id)) continue;
+    const v = listed.get(e.id);
+    await tx.propertyVideo.update({
+      where: { id: e.id },
+      data: v
+        ? {
+            sortOrder: v.sortOrder,
+            title: v.title,
+            // Links show their own thumbnail; only uploads take a poster.
+            posterUrl: e.kind === "UPLOAD" && v.posterUrl && photoUrls.has(v.posterUrl) ? v.posterUrl : null,
+          }
+        : { sortOrder: next++ },
+    });
+  }
+  return removed.filter((r) => r.kind === "UPLOAD").map((r) => r.url);
+}
+
+export type NewPropertyVideo =
+  | {
+      kind: "UPLOAD";
+      url: string;
+      pathname: string;
+      title: string;
+      contentType: string;
+      sizeBytes: number;
+      width: number | null;
+      height: number | null;
+    }
+  | {
+      kind: "YOUTUBE" | "INSTAGRAM" | "TIKTOK";
+      url: string;
+      externalId: string;
+      title: string;
+    };
+
+/**
+ * Adds a video at the end (sortOrder = last + 1), up to `max` per property (2026-12).
+ * null → the property is gone or already has `max` videos.
+ */
+export async function insertPropertyVideo(propertyId: string, video: NewPropertyVideo, max: number) {
+  return db.$transaction(async (tx) => {
+    const property = await tx.property.findUnique({
+      where: { id: propertyId },
+      select: { slug: true, _count: { select: { videos: true } } },
+    });
+    if (!property || property._count.videos >= max) return null;
+    const last = await tx.propertyVideo.findFirst({
+      where: { propertyId },
+      orderBy: { sortOrder: "desc" },
+      select: { sortOrder: true },
+    });
+    const row = await tx.propertyVideo.create({
+      data: { propertyId, ...video, sortOrder: (last?.sortOrder ?? -1) + 1 },
+      select: {
+        id: true,
+        kind: true,
+        url: true,
+        externalId: true,
+        title: true,
+        contentType: true,
+        sizeBytes: true,
+        width: true,
+        height: true,
+      },
+    });
+    return { video: row, slug: property.slug };
+  });
+}
+
 export function setPropertyStatus(id: string, status: "DRAFT" | "PUBLISHED", publishedAt?: Date) {
   return db.property.update({
     where: { id },
@@ -217,12 +330,22 @@ export async function deletePropertyRow(id: string) {
   return db.$transaction(async (tx) => {
     const row = await tx.property.findUnique({
       where: { id },
-      select: { slug: true, title: true, images: { select: { url: true } } },
+      select: {
+        slug: true,
+        title: true,
+        images: { select: { url: true } },
+        videos: { where: { kind: "UPLOAD" }, select: { url: true } },
+      },
     });
     if (!row) return null;
     await tx.property.delete({ where: { id } });
     await tx.slugRedirect.deleteMany({ where: { entity: "PROPERTY", toSlug: row.slug } });
-    return { slug: row.slug, title: row.title, imageUrls: row.images.map((i) => i.url) };
+    return {
+      slug: row.slug,
+      title: row.title,
+      // Photos and uploaded video files, for the Blob clean-up after the delete.
+      imageUrls: [...row.images.map((i) => i.url), ...row.videos.map((v) => v.url)],
+    };
   });
 }
 

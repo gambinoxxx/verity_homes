@@ -6,6 +6,7 @@ import { pageMetadata } from "@/lib/seo";
 import { notFound, permanentRedirect } from "next/navigation";
 import { PlotOptions } from "@/components/site/property/plots";
 import { Gallery } from "@/components/site/property/gallery";
+import { PropertyVideos } from "@/components/site/property/videos";
 import {
   AboutBlock,
   DocumentsBlock,
@@ -111,6 +112,7 @@ async function PropertyContent({ params }: { params: PageProps<"/properties/[slu
         <div className="container">
           <PropertyHead property={property} url={url} />
           <Gallery images={property.images} title={property.title} />
+          <PropertyVideos videos={property.videos} />
           <FactsStrip property={property} />
           {property.plots.length ? (
             <PlotOptions

@@ -139,6 +139,7 @@ model Property {
   seoDescription String?
 
   images    PropertyImage[]
+  videos    PropertyVideo[] // 2026-12: uploaded clips (Blob) or YouTube/Instagram/TikTok links
   documents PropertyDocument[]
   plots     PropertyPlot[] // Unit 17b: plot sizes on an estate, each with its own price
   enquiries Enquiry[]
@@ -172,6 +173,36 @@ model PropertyImage {
   height     Int?
   sortOrder  Int      @default(0) // 0 = cover photo
   createdAt  DateTime @default(now())
+
+  @@index([propertyId, sortOrder])
+}
+
+/// 2026-12: where a property video comes from. UPLOAD = a file in Vercel Blob
+/// (properties/<id>/videos/); the others are links shown with that site's embed player.
+enum VideoKind {
+  UPLOAD
+  YOUTUBE
+  INSTAGRAM
+  TIKTOK
+}
+
+/// 2026-12: a video on a listing (lib/property-videos.ts). At most 5 per property.
+model PropertyVideo {
+  id          String    @id @default(cuid())
+  propertyId  String
+  property    Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  kind        VideoKind @default(UPLOAD)
+  url         String // public Blob URL (UPLOAD) or the clean link to the post
+  pathname    String? // Blob pathname (UPLOAD only), needed to delete the file
+  externalId  String? // YouTube id ("shorts/<id>" for Shorts), "reel/<code>", TikTok id
+  title       String    @default("") // caption shown under the player
+  posterUrl   String? // optional: one of the property's photos, shown before play
+  contentType String? // UPLOAD: video/mp4, video/quicktime or video/webm
+  sizeBytes   Int? // UPLOAD: file size as stored in Blob
+  width       Int? // UPLOAD: from the file's metadata, so upright clips get a tall player
+  height      Int?
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
 
   @@index([propertyId, sortOrder])
 }

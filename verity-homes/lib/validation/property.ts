@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { koboFromNaira } from "@/lib/format";
 import { ALT_MAX, MAX_PHOTOS } from "@/lib/property-photos";
+import { MAX_VIDEOS, VIDEO_TITLE_MAX } from "@/lib/property-videos";
 import { GUARANTEE_MESSAGE, mentionsGuarantee } from "./no-guarantee";
 
 export const LISTING_TYPES = ["SALE", "RENT", "LAND", "OFF_PLAN"] as const;
@@ -236,6 +237,25 @@ export const propertySchema = z
       .array(z.string().min(1).max(40))
       .max(MAX_PHOTOS * 2)
       .optional(),
+    /**
+     * 2026-12: existing videos in their new order, with caption and poster (one of the
+     * property's photo URLs, or "" for none; checked against the photos on save).
+     */
+    videos: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(40),
+          title: text(VIDEO_TITLE_MAX, `Keep each video caption under ${VIDEO_TITLE_MAX} characters`),
+          posterUrl: z.string().trim().max(500).default(""),
+        }),
+      )
+      .max(MAX_VIDEOS)
+      .optional(),
+    /** Videos removed in the editor; deleted (row + Blob file) only when the property is saved. */
+    removedVideoIds: z
+      .array(z.string().min(1).max(40))
+      .max(MAX_VIDEOS * 4)
+      .optional(),
   })
   .superRefine((v, ctx) => {
     const hasPlots = v.plots.length > 0;
@@ -344,6 +364,12 @@ export const propertySchema = z
       seoTitle: v.seoTitle === "" ? null : v.seoTitle,
       seoDescription: v.seoDescription === "" ? null : v.seoDescription,
       photos: v.photos ? { items: v.photos, removedIds: v.removedPhotoIds ?? [] } : undefined,
+      videos: v.videos
+        ? {
+            items: v.videos.map((x) => ({ ...x, posterUrl: x.posterUrl || null })),
+            removedIds: v.removedVideoIds ?? [],
+          }
+        : undefined,
     };
   });
 
@@ -388,6 +414,8 @@ export const EMPTY_PROPERTY: PropertyFormValues = {
   termsNote: "",
   photos: [],
   removedPhotoIds: [],
+  videos: [],
+  removedVideoIds: [],
 };
 
 export type PublishField = "title" | "area" | "price";
@@ -449,6 +477,7 @@ export const FIELD_LABEL: Record<string, string> = {
   offerEndsAt: "Offer ends",
   termsNote: "Terms note",
   photos: "Photos",
+  videos: "Videos",
 };
 
 // ---- Action inputs ----

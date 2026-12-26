@@ -14,7 +14,7 @@ installing, and never install a pre-release (`-rc`, `-beta`). Prisma's npm
 | Database | Neon (serverless Postgres) | System of record for all content and enquiries |
 | ORM | Prisma 7 (`prisma-client` generator + `@prisma/adapter-neon`) | Typed client, schema in `prisma/schema.prisma`, Prisma Migrate |
 | Auth | Clerk (`@clerk/nextjs`) | Admin sign-in only, invitation only |
-| File storage | Vercel Blob (`@vercel/blob`) | Property photos, blog covers, avatars, partner logos |
+| File storage | Vercel Blob (`@vercel/blob`) | Property photos and videos, blog covers and inline videos, avatars, partner logos |
 | Email | Resend | Enquiry notification emails |
 | Validation | Zod 4 | All form input and external data at boundaries |
 | Maps (public) | Google Maps embed iframe (keyless `output=embed`) | Property and contact maps |
@@ -96,6 +96,12 @@ no public page loads Clerk (Open question 42).
 - `app/api/blob/upload/route.ts` — client-upload tokens for property photos (Unit 15). The
   proxy runs `clerkMiddleware()` for `/api/blob/*` without redirects; the route answers 401/403.
   Rows are saved by the `addPropertyPhoto` server action, never by Blob's completion webhook.
+  2026-12: also property videos — MP4/MOV/WebM ≤ 200 MB, at most 5, only into
+  `properties/<id>/videos/` (`lib/property-videos.ts`). The browser uploads the file as is (no
+  resize; multipart above 5 MB); `addPropertyVideo` reads the stored size/type back from Blob
+  (`blobInfo`, because Blob doesn't enforce `maximumSizeInBytes` on multipart uploads) and
+  deletes a refused file. YouTube/Instagram/TikTok links are saved by `addPropertyVideoLink`.
+  The public property page shows them under the gallery (`components/site/property/videos.tsx`).
 - `app/api/admin/enquiries/export/route.ts` — CSV export of the filtered enquiries (Unit 16),
   admin only (401/403); `/api/admin/*` runs `clerkMiddleware()` without redirects, like
   `/api/blob/*`.
@@ -171,14 +177,15 @@ no public page loads Clerk (Open question 42).
 The source of truth is `prisma/schema.prisma`, and it already exists.
 
 - **Postgres** holds:
-  - Property, PropertyImage, PropertyDocument and PropertyPlot (Unit 17b)
+  - Property, PropertyImage, PropertyVideo (2026-12), PropertyDocument and PropertyPlot (Unit 17b)
   - InvestmentPlan and Faq
   - Post and Category
   - Testimonial and Partner
   - Enquiry and Subscriber
   - SiteSettings (a single row, id = 1)
   - SlugRedirect
-- **Vercel Blob** holds image files only. Rows store `url` and `pathname`.
+- **Vercel Blob** holds image files, property videos and inline post videos. Rows store `url`
+  and `pathname` (link videos store the YouTube/Instagram/TikTok address and its id instead).
 - **Money** is a `BigInt` in kobo. Format it with `lib/format.ts`.
 - **Coordinates** are `Decimal(9,6)` latitude and longitude on Property.
 - **Plot options (Unit 17b, migration `20261113204020_plot_options`)**: `PropertyPlot`
@@ -285,7 +292,10 @@ yet never breaks the build or pages that don't use it:
   - It loads with `next/dynamic` and `ssr: false`.
 - **CSP and next.config:** allow frames from `https://www.google.com` and
   `https://maps.google.com`, and images from the Blob host and
-  `tile.openstreetmap.org`.
+  `tile.openstreetmap.org`. 2026-12: `frame-src` also allows the video players
+  `https://www.youtube-nocookie.com`, `https://www.instagram.com` and `https://www.tiktok.com`
+  (`VIDEO_EMBED_ORIGINS`, kept in step by `tests/unit/property-videos.test.ts`). There is no
+  `default-src`/`media-src`; if one is added, it must allow the Blob host for videos.
   - Done in Unit 6: `next.config.ts` `headers()` sends `Content-Security-Policy:
     frame-src 'self' https://www.google.com https://maps.google.com; frame-ancestors 'self';
     object-src 'none'; base-uri 'self'`, plus `Referrer-Policy` and `X-Content-Type-Options`.
@@ -311,8 +321,9 @@ yet never breaks the build or pages that don't use it:
    partners additionally require `consentConfirmed = true`.
 2. No mutation runs without Zod validation first and, for admin actions,
    `requireAdmin()` second.
-3. Images live only in Blob. Deleting a property, post or partner deletes
-   its Blob files.
+3. Images and uploaded videos live only in Blob. Deleting a property, post or partner deletes
+   its Blob files; removing a photo or video in the editor deletes its file when the property
+   is saved.
 4. Prices, return rates, contact details and the RC number come from the
    database or site settings. They are never hardcoded in JSX.
 5. An enquiry is saved before the email is sent. If the email fails, the

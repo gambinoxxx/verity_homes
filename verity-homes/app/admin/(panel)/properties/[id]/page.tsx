@@ -44,6 +44,7 @@ async function EditPropertyContent({ params }: { params: Promise<{ id: string }>
             createdAt: property.createdAt.toISOString(),
             updatedAt: property.updatedAt.toISOString(),
             images: property.images,
+            videos: property.videos,
           }}
           initialValues={property.values}
           siteHost={siteHost()}

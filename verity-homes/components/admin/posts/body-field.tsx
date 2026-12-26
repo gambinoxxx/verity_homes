@@ -5,7 +5,7 @@
 // uses the public post page's renderer (components/site/blog/markdown.tsx), so it follows the
 // same safety rules: no raw HTML, no javascript: links, media only from known hosts.
 // Insert image: resize + upload to Blob (posts/<id>/inline/…), ask for alt text, then insert
-// ![alt](url) where the cursor was. Insert video: upload MP4/WebM directly (no resize, ≤ 25 MB;
+// ![alt](url) where the cursor was. Insert video: upload MP4/MOV/WebM directly (no resize, ≤ 25 MB;
 // under 10 MB recommended), ask for a caption, and insert ![caption](url). Reading time updates
 // as she types (200 wpm, minimum 1).
 import { useEffect, useRef, useState } from "react";
@@ -18,6 +18,7 @@ import { AdminIcon } from "../icons";
 import editor from "../properties/editor.module.css";
 import ui from "../ui.module.css";
 import { MAX_POST_VIDEO_BYTES, RECOMMENDED_POST_VIDEO_MB } from "@/lib/post-images";
+import { VIDEO_ACCEPT } from "@/lib/property-videos";
 import { uploadErrorMessage } from "@/lib/upload-errors";
 import { type UploadedImage, uploadPostImage, uploadPostVideo } from "./cover-field";
 import styles from "./posts.module.css";
@@ -269,7 +270,7 @@ export function BodyField({
             disabled={!postId || upload?.busy}
             title={
               postId
-                ? `Insert MP4 or WebM video (up to ${Math.round(MAX_POST_VIDEO_BYTES / (1024 * 1024))} MB; under ${RECOMMENDED_POST_VIDEO_MB} MB recommended)`
+                ? `Insert MP4, MOV or WebM video (up to ${Math.round(MAX_POST_VIDEO_BYTES / (1024 * 1024))} MB; under ${RECOMMENDED_POST_VIDEO_MB} MB recommended)`
                 : "Save the draft first to add videos"
             }
             onMouseDown={(e) => e.preventDefault()}
@@ -284,7 +285,7 @@ export function BodyField({
           <input
             ref={videoFile}
             type="file"
-            accept="video/mp4,video/webm"
+            accept={VIDEO_ACCEPT}
             hidden
             data-testid="inline-video-input"
             onChange={(e) => {

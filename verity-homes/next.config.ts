@@ -3,15 +3,18 @@ import type { NextConfig } from "next";
 /**
  * Content-Security-Policy, limited to directives that cannot break Next's own inline scripts
  * and styles (no script-src / style-src until nonces are set up):
- * - frame-src: only our own pages and the Google Maps embed (property and contact maps,
- *   lib/maps.ts builds www.google.com URLs; Google may answer from maps.google.com).
+ * - frame-src: only our own pages, the Google Maps embed (property and contact maps,
+ *   lib/maps.ts builds www.google.com URLs; Google may answer from maps.google.com) and the
+ *   property video players (2026-12, lib/property-videos.ts VIDEO_EMBED_ORIGINS: YouTube via
+ *   youtube-nocookie, Instagram, TikTok — tests/unit/property-videos.test.ts keeps them in step).
  * - frame-ancestors: nobody else may frame the site (clickjacking).
  * - object-src / base-uri: no plugins, no <base> hijacking.
- * There is no img-src / connect-src yet, so Blob photos, the admin map's OpenStreetMap tiles and
- * Blob uploads need no CSP entry (Unit 15). Add them here if those directives are introduced.
+ * There is no img-src / media-src / connect-src / default-src yet, so Blob photos and videos, the
+ * admin map's OpenStreetMap tiles and Blob uploads need no CSP entry (Unit 15). Add them here if
+ * those directives are introduced (media-src must then allow the Blob host for property videos).
  */
 const CSP = [
-  "frame-src 'self' https://www.google.com https://maps.google.com",
+  "frame-src 'self' https://www.google.com https://maps.google.com https://www.youtube-nocookie.com https://www.instagram.com https://www.tiktok.com",
   "frame-ancestors 'self'",
   "object-src 'none'",
   "base-uri 'self'",

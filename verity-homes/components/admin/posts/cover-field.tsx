@@ -10,11 +10,11 @@ import { resizeForUpload } from "@/lib/image-resize";
 import {
   MAX_POST_VIDEO_BYTES,
   RECOMMENDED_POST_VIDEO_MB,
-  VIDEO_CONTENT_TYPES,
   postImagePathname,
   postVideoPathname,
 } from "@/lib/post-images";
 import { MAX_PHOTO_BYTES } from "@/lib/property-photos";
+import { videoContentType } from "@/lib/property-videos";
 import { uploadPhotoFile } from "@/lib/storage/client";
 import { UploadMessage, uploadErrorMessage } from "@/lib/upload-errors";
 import { AdminIcon } from "../icons";
@@ -61,8 +61,10 @@ export async function uploadPostVideo(
     onProgress?: (percent: number) => void;
   },
 ): Promise<UploadedImage> {
-  if (!(VIDEO_CONTENT_TYPES as readonly string[]).includes(file.type)) {
-    throw new UploadMessage("Choose an MP4 or WebM video file.");
+  // iPhone .mov is video/quicktime; some browsers report it as "" — go by the extension then.
+  const contentType = videoContentType(file);
+  if (!contentType) {
+    throw new UploadMessage("Choose an MP4, MOV (iPhone) or WebM video file.");
   }
   if (file.size > MAX_POST_VIDEO_BYTES) {
     const maxMb = Math.round(MAX_POST_VIDEO_BYTES / (1024 * 1024));
@@ -70,9 +72,9 @@ export async function uploadPostVideo(
       `This video is over ${maxMb} MB. Compress it (720p MP4 under ${RECOMMENDED_POST_VIDEO_MB} MB is best) and try again.`,
     );
   }
-  const pathname = postVideoPathname(opts.prefix, opts.postId, file.name, file.type);
+  const pathname = postVideoPathname(opts.prefix, opts.postId, file.name, contentType);
   return uploadPhotoFile(pathname, file, {
-    contentType: file.type,
+    contentType,
     multipart: file.size > 5 * 1024 * 1024,
     onProgress: opts.onProgress,
   });

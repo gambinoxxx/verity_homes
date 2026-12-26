@@ -1,0 +1,104 @@
+/* Videos panel (2026-12): upload button + link box side by side, then one row per video
+   (preview, caption, poster, move/remove). Stacks on phones. */
+.add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 18px;
+  align-items: start;
+}
+.addBox {
+  display: grid;
+  gap: 8px;
+}
+.addBox > button {
+  justify-self: start;
+}
+.linkLabel {
+  font-size: 13px;
+  font-weight: 700;
+}
+.linkRow {
+  display: flex;
+  gap: 8px;
+}
+.linkRow input {
+  flex: 1;
+  min-width: 0;
+}
+.size,
+.note {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.note {
+  flex-basis: 100%;
+}
+.list {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.item {
+  position: relative; /* for the .ops buttons, as on photo tiles */
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 16px;
+  padding: 12px;
+  border: 1px solid var(--border-input);
+  border-radius: 14px;
+  background: var(--bg-base);
+}
+.preview video {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  border-radius: 10px;
+  background: #000;
+}
+.linkPreview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 124px;
+  border-radius: 10px;
+  background: var(--bg-navy-deep);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+.fields {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding-right: 110px; /* room for the move/remove buttons */
+}
+.fields label {
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.meta b {
+  color: var(--text-primary);
+}
+
+@media (max-width: 860px) {
+  .add,
+  .item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fields {
+    padding-right: 0;
+  }
+  .preview {
+    padding-top: 36px; /* the buttons sit above the preview on phones */
+  }
+}

@@ -6,7 +6,7 @@
 // Order, alt text and removals are form state, saved with the property: removing a photo and
 // leaving without saving loses nothing (its row and Blob file are deleted only on save).
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { type Dispatch, type SetStateAction, useRef, useState } from "react";
 import {
   type Control,
   type UseFormGetFieldState,
@@ -48,7 +48,9 @@ type Props = {
   propertyId: string | null;
   /** Blob folder prefix ("" or "e2e/"), from lib/storage blobPathPrefix(). */
   uploadPrefix: string;
-  initialInfo: Record<string, PhotoInfo>;
+  /** Display data per photo id (held by the editor: the Videos panel's poster picker uses it). */
+  info: Record<string, PhotoInfo>;
+  setInfo: Dispatch<SetStateAction<Record<string, PhotoInfo>>>;
   control: Control<PropertyFormValues, unknown, PropertyData>;
   register: UseFormRegister<PropertyFormValues>;
   setValue: UseFormSetValue<PropertyFormValues>;
@@ -70,7 +72,8 @@ const STATUS_TEXT: Record<Upload["status"], string> = {
 export function PhotosField({
   propertyId,
   uploadPrefix,
-  initialInfo,
+  info,
+  setInfo,
   control,
   register,
   setValue,
@@ -81,7 +84,6 @@ export function PhotosField({
 }: Props) {
   const photos = useFieldArray({ control, name: "photos", keyName: "key" });
   const watched = useWatch({ control, name: "photos" }) ?? [];
-  const [info, setInfo] = useState<Record<string, PhotoInfo>>(initialInfo);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const [dragFrom, setDragFrom] = useState<number | null>(null);

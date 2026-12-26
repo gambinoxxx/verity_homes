@@ -40,6 +40,7 @@ const m = {
     slug,
     status: "DRAFT",
     removedPhotoUrls: [] as string[],
+    removedVideoUrls: [] as string[],
   })),
   setPropertyStatus: vi.fn(async (...[id, status]: [string, string, Date?]) => ({
     id,
@@ -168,28 +169,36 @@ describe("admin writes, then updates the 'properties' tag", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/properties/new-slug");
   });
 
-  it("saving removes the Blob files of photos removed in the editor", async () => {
+  it("saving removes the Blob files of photos and uploaded videos removed in the editor", async () => {
     m.savePropertyEdits.mockResolvedValueOnce({
       id: "p1",
       slug: "old-slug",
       status: "DRAFT",
       removedPhotoUrls: ["https://x.public.blob.vercel-storage.com/e2e/p.webp"],
+      removedVideoUrls: ["https://x.public.blob.vercel-storage.com/e2e/videos/v.mov"],
     });
     const res = await actions.updateProperty("p1", {
       ...valid,
       photos: [{ id: "keep", alt: "Pool" }],
       removedPhotoIds: ["gone"],
+      videos: [{ id: "vkeep", title: "Tour", posterUrl: "" }],
+      removedVideoIds: ["vgone"],
     });
     expect(res.ok).toBe(true);
     expect(m.savePropertyEdits).toHaveBeenCalledWith(
       "p1",
       expect.objectContaining({
         photos: { items: [{ id: "keep", alt: "Pool" }], removedIds: ["gone"] },
+        // "" (no poster) is saved as null
+        videos: { items: [{ id: "vkeep", title: "Tour", posterUrl: null }], removedIds: ["vgone"] },
       }),
       "old-slug",
       expect.anything(),
     );
-    expect(remove).toHaveBeenCalledWith(["https://x.public.blob.vercel-storage.com/e2e/p.webp"]);
+    expect(remove).toHaveBeenCalledWith([
+      "https://x.public.blob.vercel-storage.com/e2e/p.webp",
+      "https://x.public.blob.vercel-storage.com/e2e/videos/v.mov",
+    ]);
   });
 
   it("returns the saved editor values so the editor resets in place (no remount)", async () => {
