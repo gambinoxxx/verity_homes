@@ -170,3 +170,35 @@ test.describe("privacy page", () => {
     await expect(notice).toContainText("We do not store your IP address itself.");
   });
 });
+
+// Footer developer credit (2026-12): one subtle link in the bottom bar, new tab, referrer kept.
+test("footer has the Growlinkz credit: right href, new tab, noopener without noreferrer, fits the screen", async ({
+  page,
+}, info) => {
+  await page.goto("/about");
+  const credit = page.locator("footer").getByTestId("growlinkz-credit");
+  await expect(credit).toHaveCount(1);
+  await expect(credit).toHaveAttribute(
+    "href",
+    "https://www.growlinkz.com/?utm_source=verityhomes&utm_medium=footer_credit&utm_campaign=client_sites",
+  );
+  await expect(credit).toHaveAttribute("target", "_blank");
+  await expect(credit).toHaveAttribute("rel", "noopener");
+  await expect(credit.locator("b")).toHaveText("Growlinkz");
+  await credit.scrollIntoViewIfNeeded();
+  await expect(credit).toBeVisible();
+  const more = credit.getByText("· Need a site like this?");
+  if (info.project.name === "mobile") {
+    await expect(more).toBeHidden(); // dropped on small phones (390px)
+    const box = await credit.boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
+  } else {
+    await expect(more).toBeVisible();
+  }
+  await page.setViewportSize({ width: 375, height: 800 });
+  const [sw, cw] = await page.evaluate(() => [
+    document.documentElement.scrollWidth,
+    document.documentElement.clientWidth,
+  ]);
+  expect(sw).toBeLessThanOrEqual(cw);
+});

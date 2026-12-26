@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GROWLINKZ_URL } from "@/lib/site";
 import { cacheLife } from "next/cache";
 import { telHref } from "@/lib/contact-links";
 import { prefetchFor } from "@/lib/nav";
@@ -158,6 +159,18 @@ export async function Footer({ settings }: FooterProps) {
           </span>
           <span>RC {settings.rcNumber}</span>
           <CookieSettingsButton className={styles.cookieBtn} />
+          {/* Developer credit. rel="noopener" without noreferrer on purpose: Growlinkz's
+              analytics should see the visit came from Verity. */}
+          <a
+            className={styles.credit}
+            href={GROWLINKZ_URL}
+            target="_blank"
+            rel="noopener"
+            data-testid="growlinkz-credit"
+          >
+            Website built &amp; grown by <b>Growlinkz</b>
+            <span className={styles.creditMore}> · Need a site like this?</span>
+          </a>
         </div>
       </div>
     </footer>
