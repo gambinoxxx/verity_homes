@@ -1,6 +1,7 @@
 // Home page behaviour (Unit 4). Runs on desktop (1440) and mobile (390) with seeded [SAMPLE] data.
 import { getPlanRows } from "./helpers/db";
 import { test, expect } from "@playwright/test";
+import { INVEST_DISCLAIMER } from "@/lib/invest";
 import AxeBuilder from "@axe-core/playwright";
 
 test.describe("home search bar", () => {
@@ -68,8 +69,9 @@ test("invest section shows summary plan cards and the disclaimer", async ({ page
     /^\/invest\/[a-z0-9-]+$/,
   );
   await expect(section.locator("article").first()).not.toContainText(/%/);
-  await expect(section.getByText(/Investment returns are subject to the terms/)).toBeVisible();
-  await expect(page.locator("body")).not.toContainText(/guarantee/i);
+  await expect(section.getByText(INVEST_DISCLAIMER)).toBeVisible();
+  const body = await page.locator("body").innerText();
+  expect(body.replaceAll(INVEST_DISCLAIMER, "")).not.toMatch(/guarantee/i);
 });
 
 test("services accordion opens one item and swaps the caption; /#services lands here", async ({

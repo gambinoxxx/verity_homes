@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Manrope, Playfair_Display } from "next/font/google";
+import Script from "next/script";
 import { getSiteSettings } from "@/lib/db/queries/settings";
 import { env } from "@/lib/env";
+import { GROWLINKZ_KEY, GROWLINKZ_ORIGIN } from "@/lib/growlinkz";
 import { jsonLdScript } from "@/lib/property-detail";
 import { DEFAULT_OG_IMAGE, SITE_NAME, organizationJsonLd, verificationMetadata } from "@/lib/seo";
 import "./globals.css";
@@ -51,6 +53,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: jsonLdScript(orgLd) }}
         />
         {children}
+        {/* Growlinkz visitor tracking: no cookies (see the privacy notice). */}
+        <Script
+          src={`${GROWLINKZ_ORIGIN}/t.js`}
+          data-key={GROWLINKZ_KEY}
+          strategy="afterInteractive"
+        />
       </body>
     </html>
   );

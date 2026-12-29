@@ -2,9 +2,10 @@
 // Never promise fixed returns in this copy: architecture.md invariant 6 bans the "g-word".
 // tests/unit/invest-copy.test.ts scans public source for it.
 
-/** Required wherever plans appear. Wording from design/invest.html, pending legal review (Q5). */
+/** Required wherever plans appear. Wording supplied 2026-12-28 (Q5). The only
+ * copy allowed to use the "g-word", because it says the opposite of a promise. */
 export const INVEST_DISCLAIMER =
-  "Investment returns are subject to the terms of your signed agreement. Please read all documents carefully before investing. [Final disclosure wording to be reviewed for regulatory compliance before launch.]";
+  "Returns are not guaranteed. Every investment carries risk, and terms are set out in your signed agreement. Speak to us before you invest.";
 
 export const INVEST_STEPS = [
   { title: "Choose a plan", text: "Pick the amount and tenure that suits your goals." },

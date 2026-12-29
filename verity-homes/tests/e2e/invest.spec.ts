@@ -1,6 +1,7 @@
 // /invest (Unit 9): plans from the test branch, FAQ accordion, plan preselect, enquiry row.
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
+import { INVEST_DISCLAIMER } from "@/lib/invest";
 import { cleanUpE2eRows, findInvestEnquiry, getPlanRows } from "./helpers/db";
 
 const created: string[] = [];
@@ -77,7 +78,8 @@ test("the seeded 12-month plan: 3 packages with gain and % per year; stacked on 
   await expect(rows.nth(2).locator('[data-cell="gain"]')).toContainText("₦2,500,000");
   await expect(rows.nth(2).locator('[data-cell="per-year"]')).toContainText("8.3%");
   await expect(page.getByTestId("plan-contract")).toContainText("Your agreement is with");
-  await expect(page.locator("main")).not.toContainText(/guarantee/i);
+  const main = await page.locator("main").innerText();
+  expect(main.replaceAll(INVEST_DISCLAIMER, "")).not.toMatch(/guarantee/i);
   // No FAQPage or financial JSON-LD on plan pages.
   const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
   expect(ld.join(" ")).not.toMatch(/FAQPage|FinancialProduct|InvestmentOrDeposit/);
@@ -137,12 +139,12 @@ test("submitting with a plan and amount saves source INVEST_PAGE, planId and amo
   expect(row).toEqual({ source: "INVEST_PAGE", planId: plan.id, amountKobo: "250000000" });
 });
 
-test("the disclaimer is visible and nothing on the page says 'guarantee'", async ({ page }) => {
+test("the disclaimer is visible and nothing else on the page says 'guarantee'", async ({
+  page,
+}) => {
   await page.goto("/invest");
-  await expect(
-    page.getByText("Investment returns are subject to the terms", { exact: false }),
-  ).toBeVisible();
+  await expect(page.getByText(INVEST_DISCLAIMER)).toBeVisible();
   const text = await page.locator("body").innerText();
-  expect(text).not.toMatch(/guarantee/i);
-  expect(await page.content()).not.toMatch(/guarantee/i);
+  expect(text.replaceAll(INVEST_DISCLAIMER, "")).not.toMatch(/guarantee/i);
+  expect((await page.content()).replaceAll(INVEST_DISCLAIMER, "")).not.toMatch(/guarantee/i);
 });

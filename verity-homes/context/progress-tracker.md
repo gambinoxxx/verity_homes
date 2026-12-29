@@ -61,7 +61,7 @@ Each unit has a matching prompt in `prompts/PROMPTS.md`.
    text; the site keeps the placeholders until she does. The text itself is still owner-supplied.
 5. Investment plans:
    - names, minimum amounts, return rates, tenures and payout schedules
-   - approved disclosure wording, after legal/SEC review
+   - ~~approved disclosure wording~~ supplied 2026-12-28 (`INVEST_DISCLAIMER`)
 6. Investment FAQ answers, specifically partners, payouts and early exit.
 7. Partner names and logos, and permission to show them (AY Homes and
    others).
@@ -209,6 +209,9 @@ Each unit has a matching prompt in `prompts/PROMPTS.md`.
     `components/site/privacy/privacy-notice.tsx` once approved. **Since Unit 19a the banner is
     removed from /admin/settings → Privacy notice → “Mark privacy notice as reviewed”** (no
     code change; “Mark as draft again” undoes it).
+    **2026-12-28:** the bracketed placeholders (cookie lifetimes, storage location, retention
+    period, response time) were replaced with neutral wording that states no figures, and
+    Growlinkz was added. The owner should still supply real periods and review the notice.
 40. **Unit 11 deviation (owner to confirm).** Same pattern as Q38: design/post.html sets
     `grid-template-columns:1fr 1fr` inline on "More articles", overriding its own ≤900px rule, so
     at 390px the two cards squeeze titles to one word per line. The app stacks them on mobile;
@@ -365,3 +368,9 @@ Each unit has a matching prompt in `prompts/PROMPTS.md`.
     - Static pages in the sitemap have no `lastmod` (no honest date); detail pages use
       `updatedAt`. `/blog?page=…` and filtered `/properties` share their list page's canonical.
       Unit 20b: an unfiltered `/properties?page=N` is now self-canonical.
+59. **Growlinkz (2026-12-28).** Tracking tag in `app/layout.tsx`; every `EnquiryForm` also sends the
+    lead from the browser after the site's own save (`lib/growlinkz.ts`, live domain only). The CSP
+    has no `script-src`/`connect-src`, so no entry was needed. `[CHECK]` notes are stripped from
+    published posts (`stripDraftMarkers`); the owner should still verify that fact in
+    "buying-land-lagos-checks". **Pending:** the DB-backed unit tests and all e2e, including the new
+    `growlinkz.spec.ts`, could not run: `.env.test`'s database rejects its credentials.

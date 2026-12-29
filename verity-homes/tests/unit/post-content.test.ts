@@ -7,6 +7,7 @@ import {
   looksLikePlainText,
   markdownImage,
   readingMinutes,
+  stripDraftMarkers,
   unreferencedImages,
   unsafeLinkIn,
   wordCount,
@@ -251,7 +252,9 @@ describe("Blob images and videos in Markdown (Q23)", () => {
     expect(markdownVideoSrc(mp4.replace("https:", "http:"))).toBeNull();
     expect(markdownVideoSrc("https://abc123.public.blob.vercel-storage.com/a.webp")).toBeNull();
     expect(markdownVideoSrc("https://evil.example/posts/x/inline/tour.mp4")).toBeNull();
-    expect(markdownVideoSrc("https://abc.public.blob.vercel-storage.com.evil.com/t.mp4")).toBeNull();
+    expect(
+      markdownVideoSrc("https://abc.public.blob.vercel-storage.com.evil.com/t.mp4"),
+    ).toBeNull();
     expect(markdownVideoSrc("javascript:alert(1)")).toBeNull();
     expect(markdownVideoSrc("")).toBeNull();
   });
@@ -287,5 +290,16 @@ describe("looksLikePlainText (admin hint: pasted without Markdown)", () => {
     expect(
       looksLikePlainText(`${plain}\n\nCosts rise - plan ahead with well-known builders.`),
     ).toBe(true);
+  });
+});
+
+describe("stripDraftMarkers", () => {
+  it("removes [CHECK] notes and the space before them, and nothing else", () => {
+    expect(stripDraftMarkers("the Land Registry [CHECK] to confirm")).toBe(
+      "the Land Registry to confirm",
+    );
+    expect(stripDraftMarkers("costs \\[CHECK\\].")).toBe("costs.");
+    const kept = "[CHECK](https://x.y) and [a link](/blog) and - [ ] item";
+    expect(stripDraftMarkers(kept)).toBe(kept);
   });
 });

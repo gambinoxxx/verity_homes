@@ -89,3 +89,11 @@ export function markdownImage(alt: string, url: string): string {
     .replace(/([[\]\\])/g, "\\$1");
   return `![${safeAlt}](${url})`;
 }
+
+/**
+ * Removes leftover `[CHECK]` drafting notes (docs/ADMIN-GUIDE.md) from a published post, so readers
+ * never see them. The admin editor and preview still show them. A link's text is left alone.
+ */
+export function stripDraftMarkers(markdown: string): string {
+  return markdown.replace(/[ \t]*\\?\[CHECK\\?\](?![([])/g, "");
+}
