@@ -327,9 +327,12 @@ yet never breaks the build or pages that don't use it:
 4. Prices, return rates, contact details and the RC number come from the
    database or site settings. They are never hardcoded in JSX.
 5. An enquiry is saved before the email is sent. If the email fails, the
-   enquiry is kept with `emailSentAt = null`.
-6. Investment copy never says "guaranteed". The disclaimer from
-   `design/invest.html` appears wherever plans appear.
+   enquiry is kept with `emailSentAt = null`. Only then does the browser send a copy to
+   Growlinkz (`lib/growlinkz.ts`; live domain only), whose answer the visitor sees. Sending the
+   same details again after a Growlinkz failure retries Growlinkz only, never a second save.
+6. Investment copy never promises returns: "guarantee" appears only in the disclaimer
+   (`INVEST_DISCLAIMER`, `lib/invest.ts`: "Returns are not guaranteed. …", supplied 2026-12-28,
+   replacing the design's wording). The disclaimer appears wherever plans appear.
 7. Only `lib/db`, `lib/storage`, `lib/email` and `lib/auth` import their
    vendor SDKs.
 8. A private property `address` is never sent to the browser on public

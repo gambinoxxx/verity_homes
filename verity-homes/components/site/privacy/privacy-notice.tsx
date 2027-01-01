@@ -8,7 +8,7 @@ import { CookieSettingsButton } from "../analytics";
 import styles from "./privacy.module.css";
 
 /** Change this whenever the notice text changes. */
-export const PRIVACY_LAST_UPDATED = new Date("2026-11-25T12:00:00+01:00");
+export const PRIVACY_LAST_UPDATED = new Date("2026-12-28T12:00:00+01:00");
 
 export type PrivacyNoticeProps = {
   companyName: string;
@@ -47,7 +47,7 @@ export function PrivacyNotice({
       )}
       <div className="prose">
         <p className={styles.updated}>
-          Last updated: <time dateTime="2026-11-25">{formatDate(PRIVACY_LAST_UPDATED)}</time>
+          Last updated: <time dateTime="2026-12-28">{formatDate(PRIVACY_LAST_UPDATED)}</time>
         </p>
 
         <p>
@@ -106,9 +106,9 @@ export function PrivacyNotice({
         <h2 id="cookies">Cookies and analytics</h2>
         <p>
           The first time you visit, a banner asks whether we may use cookies to understand which
-          pages and ads help people find us. Nothing for analytics or advertising loads unless you
-          click <strong>Accept</strong>. If you click <strong>Decline</strong>, or ignore the
-          banner, those tools stay off.
+          pages and ads help people find us. The cookie-based tools below load only if you click{" "}
+          <strong>Accept</strong>. If you click <strong>Decline</strong>, or ignore the banner, they
+          stay off.
         </p>
         <p>If you accept, we may use:</p>
         <ul>
@@ -125,11 +125,14 @@ export function PrivacyNotice({
         <p>
           These tools receive technical details such as your device, browser, approximate location
           and the pages you visit. They do not receive the name, phone number, email or message you
-          type into our forms. This is based on your consent, which you can change at any time.{" "}
-          <Placeholder>
-            which of these tools are switched on, and for how long their cookies last — owner to
-            confirm
-          </Placeholder>
+          type into our forms. This is based on your consent, which you can change at any time.
+        </p>
+        <p>
+          We also use <strong>Growlinkz</strong> to count visits. It sets no cookies, so it runs
+          without the banner. It records the pages you open, the website or ad that sent you, the
+          type of device you use, and whether you tap a phone, email or WhatsApp link or send a
+          form. It keeps a note of your visit in your browser until you close the tab, and it stays
+          off if your browser sends a &ldquo;Do Not Track&rdquo; or Global Privacy Control signal.
         </p>
         <p>
           We remember your choice in your browser&apos;s storage on your device. To change it, use
@@ -153,8 +156,8 @@ export function PrivacyNotice({
           </li>
           <li>To protect our forms from spam and abuse — our legitimate interest.</li>
           <li>
-            To measure which pages and ads help people find us — only with your consent (the cookie
-            banner).
+            To measure which pages and ads help people find us — with cookies only if you consent
+            (the cookie banner), and without cookies through Growlinkz.
           </li>
         </ul>
         <p>We do not sell your personal information.</p>
@@ -173,6 +176,10 @@ export function PrivacyNotice({
             team.
           </li>
           <li>
+            <strong>Growlinkz</strong> — visit counts, and a copy of each enquiry you send so we can
+            follow it up.
+          </li>
+          <li>
             <strong>Google Maps</strong> — the maps shown on property and contact pages.
           </li>
           <li>
@@ -182,17 +189,13 @@ export function PrivacyNotice({
         </ul>
         <p>
           If you choose to message us on WhatsApp, that conversation is handled by WhatsApp under
-          its own terms. These providers may store or process data outside Nigeria.{" "}
-          <Placeholder>
-            where the data is stored and the safeguards for transfers — owner to confirm
-          </Placeholder>
+          its own terms. These providers may store or process data outside Nigeria.
         </p>
 
         <h2>How long we keep it</h2>
         <p>
-          We keep enquiries and sign-ups for{" "}
-          <Placeholder>retention period — owner to confirm</Placeholder>, then delete them. Saved
-          properties stay in your browser until you clear them.
+          We keep enquiries and sign-ups only for as long as we need them for the reasons above,
+          then delete them. Saved properties stay in your browser until you clear them.
         </p>
 
         <h2>Your rights</h2>
@@ -212,8 +215,8 @@ export function PrivacyNotice({
           <Link href="/contact#message" prefetch={prefetchFor("/contact#message")}>
             contact page
           </Link>
-          . We may need to confirm who you are before acting on a request. We will reply within{" "}
-          <Placeholder>response time — owner to confirm</Placeholder>.
+          . We may need to confirm who you are before acting on a request. We will reply as soon as
+          we can.
         </p>
         <p>
           If you are not happy with how we handle your information, you can complain to the Nigeria

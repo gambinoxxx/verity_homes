@@ -27,6 +27,13 @@ export async function findEnquiryByName(name: string): Promise<EnquiryRow | null
   return rows[0] ?? null;
 }
 
+export async function countEnquiriesByName(name: string): Promise<number> {
+  const rows = (await sql()`SELECT count(*)::int AS n FROM "Enquiry" WHERE name = ${name}`) as {
+    n: number;
+  }[];
+  return rows[0]?.n ?? 0;
+}
+
 export async function countSubscribers(email: string): Promise<number> {
   const rows =
     (await sql()`SELECT count(*)::int AS n FROM "Subscriber" WHERE email = ${email}`) as {

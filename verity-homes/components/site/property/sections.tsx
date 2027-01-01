@@ -292,6 +292,7 @@ export function EnquiryCard({ property: p, whatsappNumber, whatsappText }: P & W
           }
           label="Enquire about this property"
           propertyId={p.id}
+          propertyTitle={p.title}
           interest={enquiryInterest(p.listingType)}
           defaultMessage={`I'm interested in the ${p.title}. Please contact me.`}
         />

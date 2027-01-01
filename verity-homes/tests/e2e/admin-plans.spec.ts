@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { INVEST_DISCLAIMER } from "@/lib/invest";
 import {
   deleteE2eFaqs,
   highlightedPlanNames,
@@ -80,9 +81,7 @@ async function planFlow(page: Page, name: string) {
   // ---- Draft ----
   await page.goto("/admin/plans/new");
   await expect(page.getByRole("heading", { level: 1, name: "Add plan" })).toBeVisible();
-  await expect(editor.getByTestId("plan-disclaimer")).toContainText(
-    "Investment returns are subject to the terms",
-  );
+  await expect(editor.getByTestId("plan-disclaimer")).toContainText(INVEST_DISCLAIMER);
   await editor.getByLabel("Plan name").fill(name);
   await editor.getByLabel("Minimum investment").pressSequentially("2500000");
   await expect(editor.getByLabel("Minimum investment")).toHaveValue("2,500,000");

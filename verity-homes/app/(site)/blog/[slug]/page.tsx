@@ -20,6 +20,7 @@ import {
   getPublishedPostSlugs,
   getRelatedPosts,
 } from "@/lib/db/queries/posts";
+import { stripDraftMarkers } from "@/lib/post-content";
 import { getSiteSettings } from "@/lib/db/queries/settings";
 import { env } from "@/lib/env";
 import { formatDate } from "@/lib/format";
@@ -124,7 +125,11 @@ async function PostContent({ params }: { params: PageProps<"/blog/[slug]">["para
             </div>
           ) : null}
           <article className={styles.article}>
-            <Markdown source={post.content} siteUrl={SITE} className={`prose ${styles.body}`} />
+            <Markdown
+              source={stripDraftMarkers(post.content)}
+              siteUrl={SITE}
+              className={`prose ${styles.body}`}
+            />
             {landingPagesForPost(post.slug).length ? (
               <nav className={styles.landingLinks} aria-label="Related pages">
                 {landingPagesForPost(post.slug).map((l) => (

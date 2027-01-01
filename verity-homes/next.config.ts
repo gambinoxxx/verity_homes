@@ -9,6 +9,9 @@ import type { NextConfig } from "next";
  *   youtube-nocookie, Instagram, TikTok — tests/unit/property-videos.test.ts keeps them in step).
  * - frame-ancestors: nobody else may frame the site (clickjacking).
  * - object-src / base-uri: no plugins, no <base> hijacking.
+ * Growlinkz (https://www.growlinkz.com: t.js and the leads endpoint, lib/growlinkz.ts) needs no
+ * entry while there is no script-src / connect-src / default-src. Adding either directive with only
+ * that host would block Next's and Clerk's scripts; when they are introduced, include it in both.
  * There is no img-src / media-src / connect-src / default-src yet, so Blob photos and videos, the
  * admin map's OpenStreetMap tiles and Blob uploads need no CSP entry (Unit 15). Add them here if
  * those directives are introduced (media-src must then allow the Blob host for property videos).

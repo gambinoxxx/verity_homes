@@ -6,6 +6,7 @@ import { onPackageSelected } from "@/lib/package-select";
 import { onPlotSelected } from "@/lib/plot-select";
 import { createEnquiry, type EnquiryField, type EnquiryState } from "@/lib/actions/enquiry";
 import { leadParams, track } from "@/lib/analytics";
+import { GROWLINKZ_HONEYPOT, LEAD_SENT, isLiveHost, leadFromForm, sendLead } from "@/lib/growlinkz";
 import { readFirstTouch } from "@/lib/lead-source";
 import { HONEYPOT_LABEL, MIN_FILL_MS, honeypotInputProps } from "@/lib/honeypot";
 import { ArrowIcon } from "./icons";
@@ -54,6 +55,8 @@ type EnquiryFormProps = {
   label?: string;
   /** Property being enquired about (property page). */
   propertyId?: string;
+  /** Its title: the "interest" of the lead sent to Growlinkz. */
+  propertyTitle?: string;
   /** Investment plan being enquired about: preselected in the "invest" variant's plan select,
    * a hidden field elsewhere. */
   planId?: string;
@@ -74,7 +77,8 @@ type EnquiryFormProps = {
  * Errors sit under their fields (aria-describedby) and focus moves to the first invalid one;
  * the success message is announced from a role="status" region; the button is disabled while
  * sending, so it can't be double-submitted. Hidden fields: a honeypot (lib/honeypot.ts) and the time
- * the form was first shown (`startedAt`, minimum fill time).
+ * the form was first shown (`startedAt`, minimum fill time). Once the site has saved the enquiry,
+ * a copy goes to Growlinkz (lib/growlinkz.ts) and its answer is what the visitor sees.
  */
 export function EnquiryForm({
   source,
@@ -83,6 +87,7 @@ export function EnquiryForm({
   heading = "Send an enquiry",
   label,
   propertyId,
+  propertyTitle,
   planId,
   plans = [],
   interest,
@@ -138,7 +143,32 @@ export function EnquiryForm({
   const formRef = useRef<HTMLFormElement>(null);
   const startedAt = useRef(0);
   const submitting = useRef(false);
-  const [state, formAction, sending] = useActionState<EnquiryState, FormData>(createEnquiry, null);
+  // The enquiry the site has saved but Growlinkz hasn't taken yet: pressing send again with the
+  // same details retries Growlinkz only, so the site never saves or emails it twice.
+  const savedHere = useRef<string | null>(null);
+
+  async function submitEnquiry(prev: EnquiryState, data: FormData): Promise<EnquiryState> {
+    const page = window.location.pathname;
+    const plan = plans.find((p) => p.id === data.get("planId"))?.name;
+    const type = CONTACT_INTERESTS.find((o) => o.value === data.get("interest"))?.label;
+    const lead = leadFromForm(data, propertyTitle ?? plan ?? type ?? "General enquiry", page);
+    const key = JSON.stringify(lead);
+    if (savedHere.current !== key) {
+      data.delete(GROWLINKZ_HONEYPOT); // not one of the site's own fields
+      const saved = await createEnquiry(prev, data);
+      if (!saved?.ok) return saved;
+      savedHere.current = key;
+      track("generate_lead", leadParams(source, page));
+    }
+    if (isLiveHost(window.location.hostname)) {
+      const sent = await sendLead(lead);
+      if (!sent.ok) return { ok: false, error: sent.message };
+    }
+    savedHere.current = null;
+    return { ok: true, message: LEAD_SENT };
+  }
+
+  const [state, formAction, sending] = useActionState<EnquiryState, FormData>(submitEnquiry, null);
   const [waiting, setWaiting] = useState(false);
   const pending = sending || waiting;
 
@@ -152,7 +182,6 @@ export function EnquiryForm({
     const form = formRef.current;
     if (!state || !form) return;
     if (state.ok) {
-      track("generate_lead", leadParams(source, window.location.pathname));
       form.reset();
       startedAt.current = Date.now();
       return;
@@ -246,6 +275,8 @@ export function EnquiryForm({
       <div className={styles.hp} aria-hidden="true">
         <label htmlFor={f("hp")}>{HONEYPOT_LABEL}</label>
         <input id={f("hp")} {...honeypotInputProps} />
+        <label htmlFor={f("gotcha")}>{HONEYPOT_LABEL}</label>
+        <input id={f("gotcha")} {...honeypotInputProps} name={GROWLINKZ_HONEYPOT} />
       </div>
 
       {contact ? (

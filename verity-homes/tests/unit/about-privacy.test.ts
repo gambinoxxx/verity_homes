@@ -62,9 +62,12 @@ describe("PrivacyNotice", () => {
     expect(html).toContain('href="mailto:info@example.com"');
   });
 
-  it("keeps the retention period as an owner placeholder and never says 'guaranteed'", () => {
-    const html = renderToStaticMarkup(createElement(PrivacyNotice, { ...base, email: null }));
-    expect(html).toContain("retention period — owner to confirm");
+  it("shows no [bracketed] placeholders once an email is set and never says 'guaranteed'", () => {
+    const html = renderToStaticMarkup(
+      createElement(PrivacyNotice, { ...base, email: "info@example.com" }),
+    );
+    expect(html).not.toMatch(/\[[^\]]+\]/);
+    expect(html).toContain("Growlinkz");
     expect(html.toLowerCase()).not.toContain("guarantee");
   });
 });
